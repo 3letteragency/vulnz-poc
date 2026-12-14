@@ -81,6 +81,11 @@ workloads from starving each other:
 | `analysis` | `dotwatch-agentd` | diff-analyst verdicts, gVisor diff-prep |
 | `poc` | `dotwatch-poc-agent` | developer/reviewer loop + publisher checkout |
 
+Both boxes have **zero public inbound**: TCP/22 and UDP/41641 are closed, and
+Tailscale reaches them over DERP relays (`ssh root@<100.x>`).  A fresh box opens
+TCP/22 only to the operator's bootstrap IP, joins the tailnet, and the provision
+script removes that rule.
+
 Both are built only by scripts and cloud-init:
 
 ```sh
