@@ -49,6 +49,10 @@ confidence and candidate files/symbols are part of the task bundle and select
 the PoC goal (memory safety, authz, injection, DoS, …).  `MAINTENANCE_LIKELY`
 is deferred; `NEEDS_REVIEW` is queued but flagged.
 
+The first diversified batch is [`batch-001.json`](batch-001.json) /
+[`batch-001.md`](batch-001.md): 3 KEV + 3 high/critical stealth entries for
+the first PoC run and the blind OpenCode/Pi/Orca model comparison.
+
 ## Selection policy
 
 - **Stealth** only after the diff-analyst agent has produced its verdict.

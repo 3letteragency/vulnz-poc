@@ -13,7 +13,7 @@
     "kind": "stealth"
   },
   "revision": 1,
-  "visibility": "public",
+  "visibility": "internal",
   "official": true,
   "status": "verified",
   "cve": "CVE-2026-66039",
