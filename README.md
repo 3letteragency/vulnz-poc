@@ -57,6 +57,11 @@ batches.  The queue is keyed by the feed entry (`poc/vulnz-<id>`) and stores
 the tier, score, public-PoC status, and resumable `job.json` state.  New KEV
 and stealth entries preempt backfill; backfill jobs checkpoint and resume.
 
+The first diversified batch is [`backfill/batch-001.md`](backfill/batch-001.md):
+3 high-value KEV entries (F5 BIG-IP APM, Mitel MiCollab, PingIDM) + 3
+agent-verdict stealth high/critical entries (ClickHouse, RabbitMQ, EMQX), used
+for the blind OpenCode/Pi/Orca model comparison.
+
 Current queue (2026-12-14, after the 351-entry KEV seed): 1,830 entries —
 16 `NEW_KEV`, 80 `KEV_NO_POC`, 551 `HIGH_CRIT_BACKFILL`, 52
 `PUBLIC_UPGRADE`, 8 agent-verdict `STEALTH`, 288 `STEALTH_WAIT_DIFF`, plus
