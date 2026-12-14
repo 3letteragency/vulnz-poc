@@ -12,6 +12,9 @@ pdns-5.1.7/
 **/publish.json
 **/verify.log
 
+# Local agent session transcripts (raw CLI event streams, gzipped)
+**/agent/
+
 # Local secrets
 .env
 **/.env
