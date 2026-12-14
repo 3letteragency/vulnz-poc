@@ -96,6 +96,27 @@ writes `job.json`, runs the developer harness, re-runs `verify.sh`, runs the
 reviewer harness and leaves `review.json`.  The publisher (`backfill/publish.py`)
 is a separate process with the repo-scoped token and a clean checkout.
 
+### Watching a run (Herder Core)
+
+`HARNESS_RUNTIME=herder` runs every opencode/pi/agy invocation inside a Herder
+Core terminal (`HERDER_BIN=/usr/local/bin/herdr-core`), with labels
+`dotwatch=1`, `job=<poc_id>`, `step=dev|rev`, `attempt=N`:
+
+```sh
+hc ls --label dotwatch=1        # live terminals (finished: --all)
+hc get <t>                      # name, labels, cwd, state
+hc read <t> --lines 200         # screen + history
+hc attach <t>                   # live view; ctrl+\ detaches
+hc events --label dotwatch=1    # turn/exit events as JSON lines
+```
+
+From a laptop, add the box once with `hc machine add root@<box> --install`;
+its terminals then show up as `<box>/tN` in `hc ls --all` and can be read or
+attached the same way.  The raw event stream is also kept under
+`poc/<id>/agent/attempt-NN/{developer,reviewer}.jsonl.gz` and referenced from
+`job.json.transcripts` (terminal address, session id, sha256).  Set
+`HARNESS_RUNTIME=direct` to fall back to plain child processes.
+
 The site worker's Terraform/cloud-init is a good base for the box; add rootless
 Podman/build tooling, the PoC repo checkout, the agent binary and the publisher
 clone.  The developer's `verify.sh` runs on the host (or a dedicated build
