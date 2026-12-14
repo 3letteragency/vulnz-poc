@@ -215,6 +215,7 @@ def make_item(**kw) -> dict:
         "reason": "",
         "priority": 0,
         "score": 0.0,
+        "recency": "",
         "window": "",
         "state": "queued",
         "existing_artifact": None,
@@ -317,6 +318,7 @@ def main() -> None:
             tier=tier,
             reason=reason,
             score=score,
+            recency=row["date_added"],
             window="kev-new" if is_new else "kev-12m",
             state=state,
             existing_artifact=artifact,
@@ -392,6 +394,7 @@ def main() -> None:
             tier=tier,
             reason=f"MULTI_BRANCH; diff={verdict or 'MISSING'} (by={synthesized_by or 'none'}); public={ps}",
             score=score,
+            recency=(sig.get("observed_at") or "")[:10],
             window="stealth-new" if recent else "stealth-12m",
             state=state,
             existing_artifact=artifact,
@@ -444,6 +447,7 @@ def main() -> None:
             tier=tier,
             reason=f"{kind} {sig.get('severity','')}; public={ps}",
             score=score,
+            recency=(sig.get("observed_at") or "")[:10],
             window="stealth" if kind == "MULTI_BRANCH" else "high-crit-12m",
             state=state,
             existing_artifact=artifact,
@@ -462,7 +466,10 @@ def main() -> None:
             x["reason"] += "; long-tail high (outside top half)"
 
     items.extend(non_kev)
-    items.sort(key=lambda x: (-x["priority"], -x["score"], x["cve"] or ""))
+    items.sort(key=lambda x: x["cve"] or "")
+    items.sort(key=lambda x: x["score"], reverse=True)
+    items.sort(key=lambda x: x["recency"], reverse=True)
+    items.sort(key=lambda x: x["priority"] // 1000, reverse=True)
     for i, x in enumerate(items, 1):
         x["rank"] = i
         # Attach resumable state if a job file already exists.

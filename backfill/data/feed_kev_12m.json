@@ -414,7 +414,24 @@
    "ssvc_automatable": "yes",
    "ssvc_tech_impact": "total",
    "osv_enriched": true,
-   "poc_enriched": true
+   "poc_enriched": true,
+   "official_poc": {
+    "poc_id": "vulnz-1",
+    "signal_id": 1,
+    "signal_uid": "kev:CVE-2026-136858",
+    "origin_signal_id": 1,
+    "revision": 1,
+    "status": "verified",
+    "artifact": "poc/vulnz-1",
+    "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/115046d5934e9597a4bf6d553e59dd436ee17b12/poc/vulnz-1",
+    "verified_commit_sha": "115046d5934e9597a4bf6d553e59dd436ee17b12",
+    "path_commit_sha": "115046d5934e9597a4bf6d553e59dd436ee17b12",
+    "vulnerable": "2026.2.2: POST /app/agents/v1/register agentId=1 authToken=attacker-token -> 200; log 'has id of the existing agent, but different authorization token \"attacker-token\"; will treat this connecting agent as a new one'; new agent + TeamCity-AgentSessionId",
+    "fixed": "2026.2.2 + CVE-2026-136858-patch 1.0.1: same request -> 403; log 'CVE-2026-136858: rejected registration for agent ID 1 because the authorization token does not match'",
+    "verified_at": "2026-12-14T13:10:00Z",
+    "visibility": "internal",
+    "synced_at": "2026-12-14T17:58:59.853627942Z"
+   }
   },
   "observed_at": "2026-12-10T00:00:00Z",
   "ingested_at": "2026-12-11T14:31:11.651554923Z"
