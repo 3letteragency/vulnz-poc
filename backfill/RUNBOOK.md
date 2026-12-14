@@ -152,6 +152,23 @@ attached the same way.  The raw event stream is also kept under
 `job.json.transcripts` (terminal address, session id, sha256).  Set
 `HARNESS_RUNTIME=direct` to fall back to plain child processes.
 
+### Headed companions (current) and the future debug flag
+
+`HARNESS_COMPANION=1` pairs each pipeline run with a headed terminal:
+
+- opencode starts one shared local server; the headless run gets a preassigned
+  session id and a TUI opens the same session ~2 s later, so it follows tool
+  calls live and can be typed into.
+- agy print mode writes a conversation; a TUI resumes it with
+  `agy --conversation <id> --settings '{"modelProvider":"gemini"}'` after the
+  turn. It is post-hoc; `/fork` is the way to continue it.
+
+The headed terminals are currently named `<job>-<step>-view` and labelled
+`view=1`, and they are always on.  **Future change (not implemented):** rename
+them to `-debug`/`debug=1` and gate spawning behind `AGENT_DEBUG=true` (or
+equivalent) so ordinary backfill runs do not create a TUI.  Keep the headless
+run authoritative; companions must never fail the pipeline.
+
 The site worker's Terraform/cloud-init is a good base for the box; add rootless
 Podman/build tooling, the PoC repo checkout, the agent binary and the publisher
 clone.  The developer's `verify.sh` runs on the host (or a dedicated build
