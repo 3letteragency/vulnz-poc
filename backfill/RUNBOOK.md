@@ -71,6 +71,36 @@ headroom.
   `not_reproduced` (valid scientific result) from `blocked` (environment or
   feed gap).
 
+## Box topology
+
+Two equal DigitalOcean droplets (`s-4vcpu-8gb`, 4 vCPU / 8 GiB) keep the two
+workloads from starving each other:
+
+| role | unit | work |
+|---|---|---|
+| `analysis` | `dotwatch-agentd` | diff-analyst verdicts, gVisor diff-prep |
+| `poc` | `dotwatch-poc-agent` | developer/reviewer loop + publisher checkout |
+
+Both are built only by scripts and cloud-init:
+
+```sh
+# 1. droplet + firewall + cloud-init (Docker, gVisor, Node, opencode, pi,
+#    agent-browser, Tailscale)
+./scripts/provision-agent-box.sh --role poc --tailscale-authkey tskey-...
+
+# 2. dotwatch binaries, units, prompts, repo checkout, queue sync timer
+./scripts/deploy-agents.sh root@<host> poc
+```
+
+The runtime install is `agents/scripts/install-agent-runtime.sh` (idempotent;
+also used to converge an existing box).  Nothing is installed by hand.  The PoC
+box's queue is refreshed every 15 minutes by `dotwatch-poc-sync.timer` using a
+root-only token; the agent itself never sees a repo token.
+
+**Intended, not built yet:** a lightweight provisioner on the analysis box
+creates one larger PoC box whenever the queue has runnable rows > 0 and parks it
+when the queue drains.  Until that exists the PoC box is always on.
+
 ## PoC agent daemon
 
 The developer/reviewer loop is implemented as `agents/cmd/dotwatch-poc-agent`
@@ -130,7 +160,8 @@ cgroup); the LLM harness itself has no repo token.
    verdicts are reflected; `job.json` state is preserved.
 2. **Warm the cache:** pull the base images for the top profiles; prebuild
    nothing that would bake a target version into a shared layer.
-3. **Run:** process `queue.json` by `priority`; reserve news slots; checkpoint
+3. **Run:** process `queue.json` newest-first (tier class, then recency, then
+   score) and reserve news slots; checkpoint
    after every step.
 4. **Capture:** `result.json`, expected logs, image digest, verifier
    attestation, and wall time per tier.

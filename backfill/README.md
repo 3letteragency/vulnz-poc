@@ -21,6 +21,12 @@ python3 backfill/build_queue.py             # cached snapshots in backfill/data/
 
 Outputs `backfill/queue.json` and a human summary in `backfill/queue.md`.
 
+Ordering is **newest-first within a tier class**: `NEW_KEV` > `STEALTH` >
+`KEV_*` > high/critical, then the recency key (CISA `date_added` for KEV,
+`observed_at` for CVE/MULTI_BRANCH) descending, then score.  A KEV added this
+week is worked before one added last month even when the older CVE has a higher
+EPSS.
+
 ## Tiers
 
 | Tier | Meaning | Build? |
