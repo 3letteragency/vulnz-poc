@@ -94,15 +94,38 @@ def load_kev_snapshot() -> dict[str, dict]:
     return out
 
 
-def load_existing() -> tuple[dict[int, dict], dict[str, dict]]:
+def _published(p: Path) -> bool:
+    """An artifact is DONE only after the reviewer approved it (or the
+    publisher recorded a merge). Merely existing in the repo means it is
+    still legacy/imported and needs the review pipeline."""
+    d = p.parent
+    if (d / "publish.json").exists():
+        return True
+    rp = d / "review.json"
+    if not rp.exists():
+        return False
+    try:
+        review = json.loads(rp.read_text())
+    except Exception:
+        return False
+    return review.get("approved") is True and review.get("verdict") == "approve"
+
+
+def load_existing() -> tuple[dict[int, dict], dict[str, dict], dict[int, dict], dict[str, dict]]:
     by_signal: dict[int, dict] = {}
     by_cve: dict[str, dict] = {}
+    legacy_by_signal: dict[int, dict] = {}
+    legacy_by_cve: dict[str, dict] = {}
     for p in sorted((ROOT / "poc").glob("vulnz-*/poc.json")):
         doc = json.loads(p.read_text())
-        by_signal[doc["signal_id"]] = doc
+        legacy_by_signal[doc["signal_id"]] = doc
         for cve in doc.get("cves") or ([doc["cve"]] if doc.get("cve") else []):
-            by_cve[cve] = doc
-    return by_signal, by_cve
+            legacy_by_cve[cve] = doc
+        if _published(p):
+            by_signal[doc["signal_id"]] = doc
+            for cve in doc.get("cves") or ([doc["cve"]] if doc.get("cve") else []):
+                by_cve[cve] = doc
+    return by_signal, by_cve, legacy_by_signal, legacy_by_cve
 
 
 def kind_rank(kind: str) -> int:
@@ -246,7 +269,7 @@ def main() -> None:
     high_feed = load_or_fetch(DATA / "feed_high_crit_12m.json", args.refresh,
                               lambda: fetch_signals(None, "HIGH", since))
     kev_snapshot = load_kev_snapshot()
-    existing_by_signal, existing_by_cve = load_existing()
+    existing_by_signal, existing_by_cve, legacy_by_signal, legacy_by_cve = load_existing()
 
     kev_by_cve = primary_by_cve(kev_feed)
     all_by_cve = primary_by_cve(kev_feed + high_feed)
@@ -276,6 +299,7 @@ def main() -> None:
         if sig and effective_ps == "unknown":
             effective_ps = public_status_from_feed(sig)
         existing = existing_by_cve.get(cve) or (existing_by_signal.get(signal_id) if signal_id else None)
+        legacy = legacy_by_cve.get(cve) or (legacy_by_signal.get(signal_id) if signal_id else None)
         if existing:
             state, tier, artifact = "done", "DONE", existing["artifact"]["path"]
         elif not signal_id:
@@ -321,8 +345,8 @@ def main() -> None:
             recency=row["date_added"],
             window="kev-new" if is_new else "kev-12m",
             state=state,
-            existing_artifact=artifact,
-            notes=row.get("public_repos", ""),
+            existing_artifact=artifact or (legacy["artifact"]["path"] if legacy else None),
+            notes=("legacy artifact present, unreviewed; " if legacy else "") + row.get("public_repos", ""),
         )
         item["priority"] = priority_for(tier, score)
         items.append(item)
@@ -353,6 +377,7 @@ def main() -> None:
         confidence = dv.get("confidence") or None
         summary = dv.get("summary") or None
         existing = existing_by_signal.get(sid) or (existing_by_cve.get(cve) if cve else None)
+        legacy = legacy_by_signal.get(sid) or (legacy_by_cve.get(cve) if cve else None)
         ps = public_status_from_feed(sig)
         recent = sig.get("observed_at", "") >= (NOW - timedelta(days=30)).strftime("%Y-%m-%d")
         if existing:
@@ -397,7 +422,8 @@ def main() -> None:
             recency=(sig.get("observed_at") or "")[:10],
             window="stealth-new" if recent else "stealth-12m",
             state=state,
-            existing_artifact=artifact,
+            existing_artifact=artifact or (legacy["artifact"]["path"] if legacy else None),
+            notes=("legacy artifact present, unreviewed; " if legacy else ""),
         )
         item["priority"] = priority_for(tier, score)
         non_kev.append(item)
@@ -411,6 +437,7 @@ def main() -> None:
         seen_cves.add(cve)
         meta = sig.get("meta") or {}
         existing = existing_by_cve.get(cve) or existing_by_signal.get(int(sig["id"]))
+        legacy = legacy_by_cve.get(cve) or legacy_by_signal.get(int(sig["id"]))
         ps = public_status_from_feed(sig)
         kind = sig.get("kind") or ""
         recent = sig.get("observed_at", "") >= (NOW - timedelta(days=30)).strftime("%Y-%m-%d")
@@ -450,7 +477,8 @@ def main() -> None:
             recency=(sig.get("observed_at") or "")[:10],
             window="stealth" if kind == "MULTI_BRANCH" else "high-crit-12m",
             state=state,
-            existing_artifact=artifact,
+            existing_artifact=artifact or (legacy["artifact"]["path"] if legacy else None),
+            notes=("legacy artifact present, unreviewed; " if legacy else ""),
         )
         item["priority"] = priority_for(tier, score)
         non_kev.append(item)
