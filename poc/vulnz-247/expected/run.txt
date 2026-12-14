@@ -1,0 +1,5 @@
+vulnerable 35.0.3: initial=201 update=201
+fixed      35.0.4: initial=201 update=403
+vulnerable db: {"token":"attacker-token","permissions":15}
+fixed      db: {"token":"token-one","permissions":1}
+[+] PASS: unrelated OCM sender overwrites token/permissions only on 35.0.3

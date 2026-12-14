@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-907",
+  "name": "FFmpeg MACE6 heap-buffer-overflow",
+  "signal_id": 907,
+  "signal_uid": "multibranch:ffmpeg/ffmpeg:2026-12-02",
+  "signal_url": "https://vulnz.watch/v/907",
+  "signal_kind": "MULTI_BRANCH",
+  "signal_primary_cve": "CVE-2026-145314",
+  "origin_signal_id": 907,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "stealth"
+  },
+  "revision": 1,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": "CVE-2026-66039",
+  "cves": [
+    "CVE-2026-66039"
+  ],
+  "product": {
+    "vendor": "FFmpeg",
+    "name": "libavcodec MACE6 decoder",
+    "vulnerable": [
+      "8.0.3",
+      "7.1.5",
+      "4.4.8"
+    ],
+    "fixed": [
+      "8.0.4",
+      "7.1.6",
+      "4.4.9"
+    ]
+  },
+  "bug_class": "heap-buffer-overflow",
+  "impact": {
+    "type": "heap out-of-bounds write / potential RCE",
+    "auth": "none for a file decoder",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "8.0.3 ASan: heap-buffer-overflow WRITE of size 2 in chomp6 at libavcodec/mace.c:219 (rc=134)",
+    "fixed": "8.0.4: AVERROR_INVALIDDATA (-1094995529), no ASan report (rc=0)",
+    "sanitizer": "AddressSanitizer heap-buffer-overflow in chomp6",
+    "checked_at": "2026-12-14T02:40:00Z"
+  },
+  "artifact": {
+    "path": "poc/vulnz-907",
+    "build": "podman build -t ffmpeg-mace-poc .",
+    "run": "podman run --rm ffmpeg-mace-poc"
+  },
+  "provenance": {
+    "source": "https://vulnz.watch/v/907",
+    "fix_commit": "596236ef5615f1f0352a3429617ff6d85f4a6005",
+    "retrieved_at": "2026-12-14T11:50:00Z"
+  },
+  "safety": {
+    "network": "none",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "Minimal decoder build; 715 MB logical CAF is sparse; ASan build."
+  },
+  "public_alternatives": [],
+  "brand": "vulnz.watch",
+  "x_post": "CVE-2026-66039 (FFmpeg MACE6): a crafted CAF wraps 32-bit nb_samples to 2, then the decoder writes ~4.3B samples past a 64-byte buffer. Fixed in 8.0.4/7.1.6/4.4.9. ASan PoC, vulnerable + fixed builds."
+}

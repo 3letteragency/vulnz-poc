@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "vulnz.watch official PoC metadata",
+  "description": "One PoC per vulnz.watch /v/<id> entry. poc_id is always vulnz-<signal_id>; the product/CVE are metadata, not directory keys.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "poc_id",
+    "name",
+    "signal_id",
+    "signal_uid",
+    "signal_url",
+    "signal_kind",
+    "origin_signal_id",
+    "official",
+    "status",
+    "product",
+    "bug_class",
+    "impact",
+    "verification",
+    "artifact",
+    "provenance",
+    "safety",
+    "brand"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$"
+    },
+    "poc_id": {
+      "type": "string",
+      "pattern": "^vulnz-[0-9]+$"
+    },
+    "name": {"type": "string", "minLength": 3},
+    "signal_id": {"type": "integer", "minimum": 1},
+    "signal_uid": {"type": "string", "minLength": 3},
+    "signal_url": {"type": "string", "format": "uri"},
+    "signal_kind": {
+      "type": "string",
+      "enum": [
+        "MULTI_BRANCH",
+        "KEV",
+        "CVE",
+        "GHSA",
+        "OSS_SEC",
+        "NUCLEI_PR",
+        "METASPLOIT_PR",
+        "CVE_RESERVED_LEAK",
+        "EPSS_SPIKE"
+      ]
+    },
+    "signal_primary_cve": {
+      "type": ["string", "null"],
+      "description": "The feed entry's primary CVE, which may differ from the CVE targeted by this PoC when the signal is a batch."
+    },
+    "origin_signal_id": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The /v/<id> entry that triggered PoC development. Normally equals signal_id."
+    },
+    "related_signal_ids": {
+      "type": "array",
+      "items": {"type": "integer", "minimum": 1},
+      "description": "Sibling feed entries for the same CVE/advisory; they link to this artifact rather than duplicating it."
+    },
+    "trigger": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "stealth",
+            "kev",
+            "high_crit_backfill",
+            "public_upgrade",
+            "reverify"
+          ]
+        },
+        "reason": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "revision": {"type": "integer", "minimum": 1},
+    "visibility": {
+      "type": "string",
+      "enum": ["public", "embargoed", "internal"],
+      "description": "Whether the feed may link the artifact publicly. The source repository may still be private."
+    },
+    "official": {"const": true},
+    "status": {
+      "type": "string",
+      "enum": ["draft", "verified", "deprecated", "not_reproduced", "failed"]
+    },
+    "cve": {"type": ["string", "null"]},
+    "cves": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "^CVE-[0-9]{4}-[0-9]+$"}
+    },
+    "product": {
+      "type": "object",
+      "required": ["vendor", "name", "vulnerable", "fixed"],
+      "properties": {
+        "vendor": {"type": "string"},
+        "name": {"type": "string"},
+        "vulnerable": {"type": "array", "items": {"type": "string"}},
+        "fixed": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "bug_class": {"type": "string"},
+    "impact": {
+      "type": "object",
+      "required": ["type", "auth", "rce", "reliability"],
+      "properties": {
+        "type": {"type": "string"},
+        "auth": {"type": "string"},
+        "rce": {"type": "boolean"},
+        "reliability": {"enum": ["high", "medium", "low"]}
+      }
+    },
+    "verification": {
+      "type": "object",
+      "required": ["vulnerable", "fixed", "checked_at"],
+      "properties": {
+        "vulnerable": {"type": "string"},
+        "fixed": {"type": "string"},
+        "sanitizer": {"type": ["string", "null"]},
+        "checked_at": {"type": "string"},
+        "verifier": {"type": "string"},
+        "attestation": {"type": ["string", "null"]}
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "required": ["path", "build", "run"],
+      "properties": {
+        "path": {"type": "string"},
+        "build": {"type": "string"},
+        "run": {"type": "string"},
+        "source_commit": {"type": ["string", "null"]},
+        "image": {"type": ["string", "null"]},
+        "image_digest": {"type": ["string", "null"]},
+        "result": {"type": ["string", "null"], "description": "Path to the machine-readable result.json emitted by verify.sh."}
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "required": ["source", "fix_commit", "retrieved_at"],
+      "properties": {
+        "source": {"type": "string"},
+        "fix_commit": {"type": ["string", "null"]},
+        "retrieved_at": {"type": "string"}
+      }
+    },
+    "safety": {
+      "type": "object",
+      "required": ["network", "privileged", "host_mounts"],
+      "properties": {
+        "network": {"enum": ["none", "target-only", "declared"]},
+        "privileged": {"type": "boolean"},
+        "host_mounts": {"type": "boolean"},
+        "notes": {"type": "string"}
+      }
+    },
+    "public_alternatives": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "url": {"type": "string"},
+          "verdict": {"type": "string"},
+          "notes": {"type": "string"}
+        }
+      }
+    },
+    "brand": {"const": "vulnz.watch"},
+    "x_post": {"type": "string", "maxLength": 255}
+  }
+}

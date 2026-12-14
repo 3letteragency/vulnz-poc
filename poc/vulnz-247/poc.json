@@ -1,0 +1,67 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-247",
+  "name": "Nextcloud federated calendar share takeover",
+  "signal_id": 247,
+  "signal_uid": "multibranch:nextcloud/server:2026-12-10",
+  "signal_url": "https://vulnz.watch/v/247",
+  "signal_kind": "MULTI_BRANCH",
+  "signal_primary_cve": null,
+  "origin_signal_id": 247,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "stealth"
+  },
+  "revision": 1,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": null,
+  "cves": [],
+  "product": {
+    "vendor": "Nextcloud",
+    "name": "Server",
+    "vulnerable": [
+      "35.0.3",
+      "34.0.6",
+      "33.0.11"
+    ],
+    "fixed": [
+      "35.0.4",
+      "34.0.7",
+      "33.0.12"
+    ]
+  },
+  "bug_class": "authz-share-takeover",
+  "impact": {
+    "type": "federated calendar token/permission takeover",
+    "auth": "none, with knowledge of the existing calendar URL",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "35.0.3: initial=201 update=201; DB token=attacker-token permissions=15",
+    "fixed": "35.0.4: initial=201 update=403; DB token=token-one permissions=1",
+    "sanitizer": null,
+    "checked_at": "2026-12-14T02:40:00Z"
+  },
+  "artifact": {
+    "path": "poc/vulnz-247",
+    "build": "docker compose up -d",
+    "run": "./test.sh"
+  },
+  "provenance": {
+    "source": "https://vulnz.watch/v/247",
+    "fix_commit": "b943241870faa6fab274f9948e99ee31ac34eb4c",
+    "retrieved_at": "2026-12-14T11:50:00Z"
+  },
+  "safety": {
+    "network": "target-only",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "Two Nextcloud containers + SQLite; no host network; OCM signing disabled for determinism."
+  },
+  "public_alternatives": [],
+  "brand": "vulnz.watch",
+  "x_post": "Nextcloud 35.0.4 stealth fix: an unrelated OCM sender can overwrite an existing federated calendar's bearer token and permissions. 35.0.3 accepts; 35.0.4 returns 403. No CVE/GHSA. OCM PoC, two containers."
+}

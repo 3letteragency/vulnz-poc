@@ -1,0 +1,4 @@
+stream 0 codec=mace6
+packet size=715827883
+send: -1094995529
+done read=-541478725

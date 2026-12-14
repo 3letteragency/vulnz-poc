@@ -1,0 +1,1 @@
+CVE-2026-66039 (FFmpeg MACE6): a crafted CAF wraps 32-bit nb_samples to 2, then the decoder writes ~4.3B samples past a 64-byte buffer. Fixed in 8.0.4/7.1.6/4.4.9. ASan PoC, vulnerable + fixed builds.

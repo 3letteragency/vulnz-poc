@@ -1,0 +1,125 @@
+{
+  "signal_id": 1,
+  "signal_uid": "kev:CVE-2026-136858",
+  "source": "vulnz.watch",
+  "observed_at": "2026-12-10T00:00:00Z",
+  "repo": "jetbrains/teamcity",
+  "product": "JetBrains TeamCity On-Premises",
+  "stealth": {
+    "no_cve": false,
+    "no_ghsa": true,
+    "no_vendor_advisory": false,
+    "disclosed": true,
+    "cve": "CVE-2026-136858",
+    "advisory": "https://blog.jetbrains.com/teamcity/2026/12/cve-2026-136858/",
+    "cve_discovered_via": "JetBrains advisory / CVE record",
+    "verified_sources": [
+      "https://blog.jetbrains.com/teamcity/2026/12/cve-2026-136858/",
+      "https://cveawg.mitre.org/api/cve/CVE-2026-136858",
+      "https://download.jetbrains.com/teamcity/plugins/internal/CVE-2026-136858-patch.zip",
+      "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-136858"
+    ],
+    "note": "Public CVE and KEV entry; watchTowr observed honeypot exploitation attempts from 2026-12-03. The advisory-listed fixes are 2026.1.7, 2026.2.3 and 2026.3, plus the 1.0.1 patch plugin."
+  },
+  "patch": {
+    "vulnerable_tags": [
+      "2026.2.2"
+    ],
+    "fixed_tags": [
+      "2026.1.7",
+      "2026.2.3",
+      "2026.3",
+      "2026.2.2 + CVE-2026-136858-patch 1.0.1"
+    ],
+    "fix_commit": null,
+    "fix_subject": "Bind an agent registration to the token stored for the claimed agent ID",
+    "component": "/app/agents/v1/register; BuildAgentManagerImpl.registerAgentImpl; CVE-2026-136858-patch servlet filter",
+    "bug_class": "authentication-bypass-agent-registration",
+    "weakness": [
+      "CWE-639"
+    ],
+    "root_cause": "The server accepts AgentDetails XML with a user-controlled agentId and a non-empty authToken that differs from the token stored for that agent. In 2026.2.2 the mismatch is logged and the request is treated as a new agent instead of being rejected. The 1.0.1 patch filter resolves the claimed ID, compares the stored token with MessageDigest.isEqual, and returns 403."
+  },
+  "poc": {
+    "status": "confirmed",
+    "artifact": "poc/vulnz-1",
+    "build": "docker compose up -d && ./test.sh",
+    "trigger": "Unauthenticated POST /app/agents/v1/register with agentId=1, agentName=victim-agent, authToken=attacker-token and a ping code",
+    "vulnerable": {
+      "tag": "2026.2.2 (build 239308)",
+      "result": "HTTP 200; mismatch logged; new agent with attacker token and a TeamCity-AgentSessionId",
+      "exit_code": 0
+    },
+    "fixed": {
+      "tag": "2026.2.2 + CVE-2026-136858-patch 1.0.1",
+      "result": "HTTP 403; rejected registration for agent ID 1 because the authorization token does not match",
+      "exit_code": 0
+    }
+  },
+  "reachability": "Remote, unauthenticated HTTP(S) to /app/agents; the attacker guesses a small sequential agent ID. No TeamCity user account or user interaction.",
+  "impact": "Agent-registration authentication bypass and rogue agent/session creation. The intended impact is impersonation of an authorized build agent, build/secret interception and artifact tampering. Default 2026.2.2 leaves the new agent unauthorized; build interception depends on auto-authorization/pool settings.",
+  "exploitability": "trivial once /app/agents is reachable; the patch returns 403 for the same request",
+  "confidence": "high for the 200/403 registration primitive; medium for full build interception under default authorization",
+  "x_post": "TeamCity CVE-2026-136858: a guessed agent ID + a different token is accepted by 2026.2.2; the official patch returns 403. Container PoC: 200 vs 403, log line, live attacker agent session.",
+  "limitations": [
+    "The 2026.2.3-linux Docker image tested (build 239430) still accepted the forged request; the package uses the official 1.0.1 plugin as the fixed artifact.",
+    "Default config leaves the forged agent unauthorized; full build/secret interception needs auto-authorization or an authorized pool.",
+    "The patch checks non-empty tokens; victim-token replay is a separate property.",
+    "The PoC demonstrates the registration bypass and a usable attacker session, not a full build with secrets."
+  ],
+  "vulnz": {
+    "signal_id": 1,
+    "stealth_signal": false,
+    "diff_verdict": "KEV",
+    "vuln_class": "auth_bypass",
+    "disclosure_links": [
+      "https://blog.jetbrains.com/teamcity/2026/12/cve-2026-136858/",
+      "https://nvd.nist.gov/vuln/detail/CVE-2026-136858"
+    ],
+    "fetched_at": "2026-12-14T13:10:00Z",
+    "note": "KEV signal id 1 in the 2026-12-10 feed; Nuclei PR signal id 23 is a passive version check."
+  },
+  "public_poc": {
+    "feed_indicator": "NVD/CVE PoC availability is a discovery input only; no runnable public PoC found as of 2026-12-14.",
+    "summary": "scanner-only / writeup-only / patch-analysis; the vendor patch plugin is the only fixed artifact",
+    "sources": [
+      {
+        "url": "https://github.com/projectdiscovery/nuclei-templates/pull/18385",
+        "tier": "E",
+        "verdict": "scanner-only",
+        "note": "passive /login.html version check"
+      },
+      {
+        "url": "https://github.com/foxcornlab/teamcity-scanner",
+        "tier": "E",
+        "verdict": "scanner-only",
+        "note": "version grading + log hunt"
+      },
+      {
+        "url": "https://blog.ostorlab.co/teamcity-build-agent-auth-bypass-cve-2026-136858.html",
+        "tier": "A",
+        "verdict": "patch-analysis",
+        "note": "decompiled 1.0.1 filter"
+      },
+      {
+        "url": "https://helix.ml/blog/teamcity-cve-2026-136858-keep-agents-off-the-internet",
+        "tier": "D",
+        "verdict": "writeup-only",
+        "note": "describes agentId=1 request; no code"
+      },
+      {
+        "url": "https://watchtowr.com/intelligence/jetbrains-teamcity-cve-2026-136858-faq/",
+        "tier": "A",
+        "verdict": "advisory-only",
+        "note": "honeypot exploitation and log hunting"
+      },
+      {
+        "url": "https://download.jetbrains.com/teamcity/plugins/internal/CVE-2026-136858-patch.zip",
+        "tier": "A",
+        "verdict": "official-fix",
+        "note": "1.0.1 patch plugin"
+      }
+    ]
+  },
+  "poc_id": "vulnz-1"
+}

@@ -1,0 +1,1 @@
+Nextcloud 35.0.4 stealth fix: an unrelated OCM sender can overwrite an existing federated calendar's bearer token and permissions. 35.0.3 accepts; 35.0.4 returns 403. No CVE/GHSA. OCM PoC, two containers.

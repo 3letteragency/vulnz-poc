@@ -1,0 +1,101 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-1",
+  "name": "TeamCity agent-registration token binding bypass",
+  "signal_id": 1,
+  "signal_uid": "kev:CVE-2026-136858",
+  "signal_url": "https://vulnz.watch/v/1",
+  "signal_kind": "KEV",
+  "signal_primary_cve": "CVE-2026-136858",
+  "origin_signal_id": 1,
+  "related_signal_ids": [
+    23
+  ],
+  "trigger": {
+    "kind": "kev"
+  },
+  "revision": 1,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": "CVE-2026-136858",
+  "cves": [
+    "CVE-2026-136858"
+  ],
+  "product": {
+    "vendor": "JetBrains",
+    "name": "TeamCity On-Premises",
+    "vulnerable": [
+      "2026.2.2"
+    ],
+    "fixed": [
+      "2026.1.7",
+      "2026.2.3",
+      "2026.3",
+      "2026.2.2 + CVE-2026-136858-patch 1.0.1"
+    ]
+  },
+  "bug_class": "auth-bypass-agent-registration",
+  "impact": {
+    "type": "unauthenticated build-agent registration / identity confusion; intended agent impersonation",
+    "auth": "none",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "2026.2.2: POST /app/agents/v1/register agentId=1 authToken=attacker-token -> 200; log 'has id of the existing agent, but different authorization token \"attacker-token\"; will treat this connecting agent as a new one'; new agent + TeamCity-AgentSessionId",
+    "fixed": "2026.2.2 + CVE-2026-136858-patch 1.0.1: same request -> 403; log 'CVE-2026-136858: rejected registration for agent ID 1 because the authorization token does not match'",
+    "sanitizer": null,
+    "checked_at": "2026-12-14T13:10:00Z"
+  },
+  "artifact": {
+    "path": "poc/vulnz-1",
+    "build": "docker compose up -d",
+    "run": "./test.sh"
+  },
+  "provenance": {
+    "source": "https://blog.jetbrains.com/teamcity/2026/12/cve-2026-136858/",
+    "fix_commit": "CVE-2026-136858-patch:1.0.1",
+    "retrieved_at": "2026-12-14T13:10:00Z"
+  },
+  "safety": {
+    "network": "target-only",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "Two local TeamCity 2026.2.2 servers and one agent; ports bound to 127.0.0.1; seed data contains an evaluation license and a test admin password."
+  },
+  "public_alternatives": [
+    {
+      "url": "https://github.com/projectdiscovery/nuclei-templates/pull/18385",
+      "verdict": "detection-only",
+      "notes": "Passive version fingerprint for CVE-2026-136858; no registration request or token logic."
+    },
+    {
+      "url": "https://github.com/foxcornlab/teamcity-scanner",
+      "verdict": "scanner-only",
+      "notes": "Detection/triage for TeamCity CVE-2026-136858; no exploit code."
+    },
+    {
+      "url": "https://blog.ostorlab.co/teamcity-build-agent-auth-bypass-cve-2026-136858.html",
+      "verdict": "research-only",
+      "notes": "Patch-plugin analysis: findAgentById + getAuthorizationToken + MessageDigest.isEqual; no PoC."
+    },
+    {
+      "url": "https://helix.ml/blog/teamcity-cve-2026-136858-keep-agents-off-the-internet",
+      "verdict": "writeup-only",
+      "notes": "Describes an unsigned POST to /app/agents/v1/register?agentId=1; no code or container."
+    },
+    {
+      "url": "https://watchtowr.com/intelligence/jetbrains-teamcity-cve-2026-136858-faq/",
+      "verdict": "advisory-only",
+      "notes": "Honeypot exploitation observations and the log-based hunt; no exploit code."
+    },
+    {
+      "url": "https://download.jetbrains.com/teamcity/plugins/internal/CVE-2026-136858-patch.zip",
+      "verdict": "official-fix",
+      "notes": "Vendor patch plugin 1.0.1, sha256 d571736e0dd607907be5b24c8f32404956303e532edc74ca59488e2765addb21."
+    }
+  ],
+  "brand": "vulnz.watch",
+  "x_post": "TeamCity CVE-2026-136858: a guessed agent ID + a different token is accepted by 2026.2.2; the official patch returns 403. Container PoC: 200 vs 403, log line, live attacker agent session."
+}

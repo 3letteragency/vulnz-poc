@@ -1,0 +1,3 @@
+vulnerable 3.6.1: alice:(empty)=200 alice:secret=200 alice:wrong=401
+fixed      3.6.2: alice:(empty)=401 alice:secret=200 alice:wrong=401
+[+] PASS: empty-password bind authenticates only on 3.6.1

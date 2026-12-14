@@ -1,0 +1,70 @@
+{
+  "signal_id": 907,
+  "signal_uid": "multibranch:FFmpeg/FFmpeg:2026-12-02",
+  "source": "vulnz.watch",
+  "observed_at": "2026-12-02T01:26:01Z",
+  "repo": "FFmpeg/FFmpeg",
+  "product": "FFmpeg",
+  "stealth": {
+    "no_cve": false,
+    "no_ghsa": true,
+    "no_vendor_advisory": false,
+    "disclosed": true,
+    "cve": "CVE-2026-66039",
+    "advisory": "https://www.vulncheck.com/advisories/ffmpeg-mace6-audio-decoder-heap-out-of-bounds-write-via-caf-file",
+    "verified_sources": [
+      "https://cveawg.mitre.org/api/cve/CVE-2026-66039",
+      "https://www.vulncheck.com/advisories/ffmpeg-mace6-audio-decoder-heap-out-of-bounds-write-via-caf-file",
+      "https://ffmpeg.org/security.html"
+    ],
+    "note": "vulnz.watch marked the signal [stealth-sec-diff] and had no disclosure links, but CVE-2026-66039 was published 2026-07-24. The signal is a stable-branch backport/patch gap, not a true pre-disclosure stealth patch. This is a good CVE-by-commit enrichment example."
+  },
+  "patch": {
+    "vulnerable_tags": [
+      "n8.0.3",
+      "n7.1.5",
+      "n4.4.8"
+    ],
+    "fixed_tags": [
+      "n8.0.4",
+      "n7.1.6",
+      "n4.4.9"
+    ],
+    "fix_commit": "596236ef5615f1f0352a3429617ff6d85f4a6005",
+    "fix_subject": "avcodec/mace: reject sample counts that overflow int",
+    "component": "libavcodec/mace.c",
+    "bug_class": "heap-buffer-overflow",
+    "weakness": [
+      "CWE-190",
+      "CWE-787"
+    ],
+    "root_cause": "mace_decode_frame computes frame->nb_samples with 32-bit signed arithmetic. A MACE6 packet of 715827883 bytes makes 3 * (buf_size << 1) wrap to 2, so a 64-byte frame is allocated while the decoder writes about 4.29 billion 16-bit samples."
+  },
+  "poc": {
+    "status": "confirmed",
+    "artifact": "poc/vulnz-907",
+    "build": "podman build -t ffmpeg-mace-poc . && podman run --rm ffmpeg-mace-poc",
+    "trigger": "CAF, one MACE6 packet of 715827883 bytes, frames_per_packet=2",
+    "vulnerable": {
+      "tag": "n8.0.3",
+      "asan": "AddressSanitizer: heap-buffer-overflow WRITE of size 2 in chomp6 at libavcodec/mace.c:219",
+      "exit_code": 134
+    },
+    "fixed": {
+      "tag": "n8.0.4",
+      "result": "AVERROR_INVALIDDATA (-1094995529), no ASan report",
+      "exit_code": 0
+    }
+  },
+  "reachability": "Any libavcodec consumer that decodes untrusted MACE6 audio; the CAF is a valid file. The 715 MB logical packet is the main constraint; the data chunk is sparse.",
+  "impact": "Heap corruption / crash. Sequential 16-bit writes from attacker-controlled input; with heap grooming, possible RCE in the decoder process.",
+  "exploitability": "moderate; controlled 16-bit write stream, needs heap layout work for RCE",
+  "confidence": "high",
+  "x_post": "CVE-2026-66039 (FFmpeg MACE6): a crafted CAF wraps 32-bit nb_samples to 2, then the decoder writes ~4.3B samples past a 64-byte buffer. Fixed in 8.0.4/7.1.6/4.4.9. ASan PoC, vulnerable + fixed builds.",
+  "limitations": [
+    "CVE-2026-66039 was already public; the signal is a stable-branch backport/patch gap, not a pre-disclosure stealth patch",
+    "715 MB logical packet may be too large for some upload paths",
+    "PoC demonstrates heap OOB write/crash, not full RCE"
+  ],
+  "poc_id": "vulnz-907"
+}

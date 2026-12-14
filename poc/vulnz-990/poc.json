@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-990",
+  "name": "Ktor LDAP empty-password authentication bypass",
+  "signal_id": 990,
+  "signal_uid": "multibranch:ktorio/ktor:2026-12-03",
+  "signal_url": "https://vulnz.watch/v/990",
+  "signal_kind": "MULTI_BRANCH",
+  "signal_primary_cve": "CVE-2026-142046",
+  "origin_signal_id": 990,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "stealth"
+  },
+  "revision": 1,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": "CVE-2026-142044",
+  "cves": [
+    "CVE-2026-142044"
+  ],
+  "product": {
+    "vendor": "JetBrains",
+    "name": "Ktor server auth LDAP",
+    "vulnerable": [
+      "3.6.1",
+      "3.5.2",
+      "3.4.3"
+    ],
+    "fixed": [
+      "3.6.2",
+      "3.5.3",
+      "3.4.4"
+    ]
+  },
+  "bug_class": "authentication-bypass",
+  "impact": {
+    "type": "login as any known user with an empty password",
+    "auth": "none",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "3.6.1: alice:(empty)=200, alice:secret=200, alice:wrong=401",
+    "fixed": "3.6.2: alice:(empty)=401, alice:secret=200, alice:wrong=401",
+    "sanitizer": null,
+    "checked_at": "2026-12-14T02:40:00Z"
+  },
+  "artifact": {
+    "path": "poc/vulnz-990",
+    "build": "docker compose up -d --build",
+    "run": "./test.sh"
+  },
+  "provenance": {
+    "source": "https://vulnz.watch/v/990",
+    "fix_commit": "55fe4589708ed853980d16b726611d253c1949c0",
+    "retrieved_at": "2026-12-14T11:50:00Z"
+  },
+  "safety": {
+    "network": "target-only",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "OpenLDAP + Ktor 3.6.1/3.6.2; allow bind_anon_dn explicitly enabled."
+  },
+  "public_alternatives": [],
+  "brand": "vulnz.watch",
+  "x_post": "CVE-2026-142044 (Ktor LDAP): Basic auth \"alice:\" triggers an RFC 4513 unauthenticated bind; Ktor 3.6.1 treats it as a valid login. Fixed in 3.6.2/3.5.3/3.4.4. OpenLDAP + Ktor container PoC."
+}

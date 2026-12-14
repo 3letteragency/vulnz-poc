@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "vulnz.watch resumable PoC job state",
+  "description": "Lives at poc/vulnz-<signal_id>/job.json. The queue is a backlog; this file is the authoritative state for an in-progress or paused job.",
+  "type": "object",
+  "required": [
+    "schema",
+    "poc_id",
+    "signal_id",
+    "state",
+    "step",
+    "attempt",
+    "updated_at",
+    "checkpoints"
+  ],
+  "properties": {
+    "schema": {"const": "vulnz.poc_job.v1"},
+    "poc_id": {"type": "string", "pattern": "^vulnz-[0-9]+$"},
+    "signal_id": {"type": "integer", "minimum": 1},
+    "signal_uid": {"type": ["string", "null"]},
+    "tier": {"type": ["string", "null"]},
+    "state": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "claimed",
+        "building",
+        "running_vulnerable",
+        "running_fixed",
+        "packaging",
+        "verifying",
+        "built",
+        "verified",
+        "review_pending",
+        "changes_requested",
+        "paused",
+        "blocked",
+        "failed",
+        "done"
+      ]
+    },
+    "step": {
+      "type": "string",
+      "enum": ["source", "build", "vulnerable", "fixed", "package", "verify", "publish", "done"]
+    },
+    "attempt": {"type": "integer", "minimum": 1},
+    "agent": {"type": ["string", "null"]},
+    "lease_until": {"type": ["string", "null"]},
+    "preempted": {"type": "boolean"},
+    "reason": {"type": "string"},
+    "updated_at": {"type": "string"},
+    "checkpoints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["step", "at", "result"],
+        "properties": {
+          "step": {"type": "string"},
+          "at": {"type": "string"},
+          "result": {"enum": ["ok", "fail", "info", "paused", "resumed"]},
+          "notes": {"type": "string"},
+          "sha": {"type": ["string", "null"]},
+          "digest": {"type": ["string", "null"]}
+        },
+        "additionalProperties": false
+      }
+    },
+    "artifacts": {
+      "type": "object",
+      "properties": {
+        "workspace": {"type": "string"},
+        "image": {"type": "string"},
+        "image_digest": {"type": "string"},
+        "result": {"type": "string"},
+        "logs": {"type": "array", "items": {"type": "string"}},
+        "attestation": {"type": "string"}
+      },
+      "additionalProperties": true
+    },
+    "notes": {"type": "string"}
+  }
+}

@@ -1,0 +1,1 @@
+CVE-2026-142044 (Ktor LDAP): Basic auth "alice:" triggers an RFC 4513 unauthenticated bind; Ktor 3.6.1 treats it as a valid login. Fixed in 3.6.2/3.5.3/3.4.4. OpenLDAP + Ktor container PoC.

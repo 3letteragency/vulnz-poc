@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<agentDetails agentId="1" agentName="victim-agent" agentPort="9090"
+              authToken="attacker-token"
+              pingCode="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+              osName="Linux amd64, attacker container">
+  <alternativeAddresses />
+  <availableRunners>
+    <runner runType="simpleRunner" />
+  </availableRunners>
+  <availableVcs>
+    <vcs name="jetbrains.git" />
+  </availableVcs>
+  <buildParameters>
+    <param name="system.agent.home.dir" value="/tmp" />
+  </buildParameters>
+</agentDetails>

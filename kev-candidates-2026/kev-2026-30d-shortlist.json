@@ -1,0 +1,59 @@
+[
+  {
+    "rank": 1,
+    "cve": "CVE-2026-145717",
+    "kev_added": "2026-12-09",
+    "product": "F5 BIG-IP APM",
+    "impact": "unauth TMM RCE via VDI eval injection",
+    "cvss": 9.8,
+    "epss": 0.1246,
+    "public_poc": "advisory-only",
+    "build": "BIG-IP VE/APM trial or appliance; /vdesk/ endpoint"
+  },
+  {
+    "rank": 2,
+    "cve": "CVE-2026-136858",
+    "kev_added": "2026-12-10",
+    "product": "JetBrains TeamCity On-Premises",
+    "impact": "unauth agent impersonation -> build secret theft / supply-chain RCE",
+    "cvss": 9.1,
+    "epss": 0.1079,
+    "public_poc": "scanner-only",
+    "build": "TeamCity server + agent containers",
+    "status": "built",
+    "artifact": "poc/vulnz-1"
+  },
+  {
+    "rank": 3,
+    "cve": "CVE-2026-133303",
+    "kev_added": "2026-11-25",
+    "product": "Mitel MiCollab AWV",
+    "impact": "unauth XML injection -> command execution",
+    "cvss": 9.0,
+    "epss": 0.0155,
+    "public_poc": "none",
+    "build": "MiCollab VM/ISO; AWV endpoint"
+  },
+  {
+    "rank": 4,
+    "cve": "CVE-2026-80325",
+    "kev_added": "2026-12-04",
+    "product": "Ping Identity PingIDM",
+    "impact": "authenticated arbitrary script execution",
+    "cvss": 9.9,
+    "epss": 0.3244,
+    "public_poc": "none",
+    "build": "PingIDM Docker image; authenticated user"
+  },
+  {
+    "rank": 5,
+    "cve": "CVE-2023-25915",
+    "kev_added": "2026-11-25",
+    "product": "Danfoss AK-SM 800A",
+    "impact": "remote arbitrary command execution",
+    "cvss": 9.9,
+    "epss": 0.2832,
+    "public_poc": "none",
+    "build": "appliance/firmware; protocol-level PoC possible"
+  }
+]

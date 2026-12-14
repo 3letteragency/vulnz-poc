@@ -1,0 +1,71 @@
+name: teamcity-cve-2026-136858
+
+services:
+  seed-vuln:
+    image: alpine:3.20
+    command:
+      - sh
+      - -c
+      - |
+        rm -rf /data/* /data/.[!.]* /data/..?* 2>/dev/null || true
+        cp -a /seed/datadir/. /data/
+        rm -f /data/system/buildserver.lck
+        chown -R 1000:1000 /data
+    volumes:
+      - ./seed:/seed:ro
+      - tc-vuln-data:/data
+
+  seed-fixed:
+    image: alpine:3.20
+    command:
+      - sh
+      - -c
+      - |
+        rm -rf /data/* /data/.[!.]* /data/..?* 2>/dev/null || true
+        cp -a /seed/datadir/. /data/
+        rm -f /data/system/buildserver.lck
+        mkdir -p /data/plugins
+        cp /plugin/CVE-2026-136858-patch.zip /data/plugins/
+        chown -R 1000:1000 /data
+    volumes:
+      - ./seed:/seed:ro
+      - ./CVE-2026-136858-patch.zip:/plugin/CVE-2026-136858-patch.zip:ro
+      - tc-fixed-data:/data
+
+  tc-vuln:
+    image: jetbrains/teamcity-server:2026.2.2-linux
+    depends_on:
+      seed-vuln:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:18111:8111"
+    volumes:
+      - tc-vuln-data:/data/teamcity_server/datadir
+      - tc-vuln-logs:/opt/teamcity/logs
+
+  tc-fixed:
+    image: jetbrains/teamcity-server:2026.2.2-linux
+    depends_on:
+      seed-fixed:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:18112:8111"
+    volumes:
+      - tc-fixed-data:/data/teamcity_server/datadir
+      - tc-fixed-logs:/opt/teamcity/logs
+
+  agent:
+    image: jetbrains/teamcity-agent:2026.2.2-linux
+    depends_on:
+      - tc-vuln
+    environment:
+      SERVER_URL: http://tc-vuln:8111
+      AGENT_NAME: victim-agent
+      AGENT_TOKEN: c34b1b565d5d1c7c7bef9b5fb000cae7
+      TEAMCITY_AGENT_MEM_OPTS: -Xmx384m
+
+volumes:
+  tc-vuln-data:
+  tc-fixed-data:
+  tc-vuln-logs:
+  tc-fixed-logs:

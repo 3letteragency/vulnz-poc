@@ -1,0 +1,7 @@
+vulnerable 2026.2.2: status=200 agentId=21 token=792bf9cd...
+fixed 2026.2.2+patch: status=403
+vulnerable log: accepted the claimed id with a different token
+fixed log:      rejected the claimed id
+attacker session 21:792bf9cdfd427c02c66983f6a96cbf1e poll rc=28 (28/124 = long-poll accepted)
+[+] PASS: 2026.2.2 accepts a registration with agentId=1 and a different token; the official patch returns 403
+    (default config: the forged agent is unauthorized; agent authorization/pool settings decide build interception)

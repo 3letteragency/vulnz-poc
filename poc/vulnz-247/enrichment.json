@@ -1,0 +1,80 @@
+{
+  "signal_id": 247,
+  "signal_uid": "multibranch:nextcloud/server:2026-12-10",
+  "source": "vulnz.watch",
+  "observed_at": "2026-12-10T14:07:22Z",
+  "repo": "nextcloud/server",
+  "product": "Nextcloud",
+  "stealth": {
+    "no_cve": true,
+    "no_ghsa": true,
+    "no_vendor_advisory": true,
+    "disclosed": false,
+    "cve": null,
+    "advisory": null,
+    "verified_sources": [
+      "https://github.com/nextcloud/security-advisories/security/advisories",
+      "https://services.nvd.nist.gov/rest/json/cves/2.0?keywordSearch=Nextcloud%20federated%20calendar",
+      "https://github.com/nextcloud/server/releases/tag/v35.0.4"
+    ],
+    "note": "Latest published Nextcloud advisory 2026-10-27; v35.0.4 released 2026-12-10. No CVE/GHSA found for the federated calendar share update.",
+    "cve_discovered_via": null
+  },
+  "patch": {
+    "vulnerable_tags": [
+      "v35.0.3",
+      "v34.0.6",
+      "v33.0.11"
+    ],
+    "fixed_tags": [
+      "v35.0.4",
+      "v34.0.7",
+      "v33.0.12"
+    ],
+    "fix_commit": "b943241870faa6fab274f9948e99ee31ac34eb4c",
+    "fix_subject": "fix(dav): scope federated and public access to shares",
+    "component": "apps/dav/lib/CalDAV/Federation/CalendarFederationProvider.php",
+    "bug_class": "authz-share-takeover",
+    "weakness": [
+      "CWE-639",
+      "CWE-863"
+    ],
+    "root_cause": "shareReceived() updates an existing federated calendar token/permissions by (recipient principal, md5(calendarUrl)) without verifying that the OCM sender is the owner or a party to the share. 35.0.4 adds isPartyToCalendar() (current token or signed origin)."
+  },
+  "poc": {
+    "status": "confirmed",
+    "artifact": "poc/vulnz-247",
+    "build": "docker compose up -d && ./test.sh",
+    "trigger": "Second OCM /ocm/shares for an existing calendarUrl, from attacker@evil.remote with a new sharedSecret and access=2",
+    "vulnerable": {
+      "tag": "v35.0.3",
+      "result": "initial=201 update=201; DB token=attacker-token permissions=15",
+      "exit_code": 0
+    },
+    "fixed": {
+      "tag": "v35.0.4",
+      "result": "initial=201 update=403; DB token=token-one permissions=1",
+      "exit_code": 0
+    }
+  },
+  "reachability": "Public OCM /ocm/shares; recipient must exist and attacker must know the existing federated calendar URL. PoC disables OCM signing; a signed attacker can use the normal path.",
+  "impact": "Federated calendar share takeover: attacker-chosen bearer token and local permission mask; read-only can become read/write in the victim's entity. Not RCE.",
+  "exploitability": "trivial OCM request once the calendar URL is known; impact is share metadata/access control",
+  "confidence": "high",
+  "x_post": "Nextcloud 35.0.4 stealth fix: an unrelated OCM sender can overwrite an existing federated calendar's bearer token and permissions. 35.0.3 accepts; 35.0.4 returns 403. No CVE/GHSA. OCM PoC, two containers.",
+  "limitations": [
+    "OCM signing disabled in the PoC for determinism; the fixed check also allows a correctly signed origin",
+    "attacker must know the existing federated calendar URL",
+    "demonstrates share metadata takeover, not full remote data exfiltration"
+  ],
+  "vulnz": {
+    "signal_id": 247,
+    "stealth_signal": true,
+    "diff_verdict": "SECURITY_LIKELY",
+    "vuln_class": "authz_or_access_control",
+    "disclosure_links": [],
+    "fetched_at": "2026-12-14T02:40:00Z",
+    "note": "Reworked vulnz feed still marks signal 247 as [stealth-sec-diff] with stealth_signal=true and no disclosure links; no CVE/GHSA found independently."
+  },
+  "poc_id": "vulnz-247"
+}

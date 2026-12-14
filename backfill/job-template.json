@@ -1,0 +1,18 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-<signal_id>",
+  "signal_id": 0,
+  "signal_uid": "<feed signal uid>",
+  "tier": "<queue tier>",
+  "state": "queued",
+  "step": "source",
+  "attempt": 0,
+  "agent": null,
+  "lease_until": null,
+  "preempted": false,
+  "reason": "",
+  "updated_at": "RFC3339",
+  "checkpoints": [],
+  "artifacts": {},
+  "notes": ""
+}

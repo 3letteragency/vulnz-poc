@@ -1,0 +1,30 @@
+services:
+  ldap:
+    build: ./ldap
+    hostname: ldap
+    ports:
+      - "1389:389"
+
+  app-vuln:
+    build:
+      context: ./app
+      args:
+        KTOR_VERSION: "3.6.1"
+    environment:
+      LDAP_URL: "ldap://ldap:389"
+    ports:
+      - "18081:8080"
+    depends_on:
+      - ldap
+
+  app-fixed:
+    build:
+      context: ./app
+      args:
+        KTOR_VERSION: "3.6.2"
+    environment:
+      LDAP_URL: "ldap://ldap:389"
+    ports:
+      - "18082:8080"
+    depends_on:
+      - ldap

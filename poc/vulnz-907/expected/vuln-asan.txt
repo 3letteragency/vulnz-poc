@@ -1,0 +1,72 @@
+stream 0 codec=mace6
+packet size=715827883
+=================================================================
+==3594869==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x7c94c2de0080 at pc 0x55637f6a20ef bp 0x7ffef66980a0 sp 0x7ffef6698090
+WRITE of size 2 at 0x7c94c2de0080 thread T0
+    #0 0x55637f6a20ee in chomp6 libavcodec/mace.c:219
+    #1 0x55637f6a20ee in mace_decode_frame libavcodec/mace.c:275
+    #2 0x55637f690eb4 in decode_simple_internal libavcodec/decode.c:443
+    #3 0x55637f690eb4 in decode_simple_receive_frame libavcodec/decode.c:601
+    #4 0x55637f690eb4 in ff_decode_receive_frame_internal libavcodec/decode.c:637
+    #5 0x55637f69206c in decode_receive_frame_internal libavcodec/decode.c:654
+    #6 0x55637f692930 in avcodec_send_packet libavcodec/decode.c:730
+    #7 0x55637f6336fa in main /home/wallfacer/local/git/vulnz-poc/ffmpeg-poc/harness.c:27
+    #8 0x7ff4c4027780  (/usr/lib/libc.so.6+0x27780) (BuildId: 6961407ef2e7877eabf5ed8c5a39aea9de7194c1)
+    #9 0x7ff4c40278b8 in __libc_start_main (/usr/lib/libc.so.6+0x278b8) (BuildId: 6961407ef2e7877eabf5ed8c5a39aea9de7194c1)
+    #10 0x55637f632de4 in _start (/home/wallfacer/local/git/vulnz-poc/ffmpeg-poc/harness-8.0.3+0x6ede4) (BuildId: 0b01feba55013f1c5e05d8942f23cc8b35149ec2)
+
+0x7c94c2de0080 is located 0 bytes after 64-byte region [0x7c94c2de0040,0x7c94c2de0080)
+allocated by thread T0 here:
+    #0 0x7ff4c452b921 in posix_memalign (/usr/lib/libasan.so.8+0x12b921) (BuildId: b8a4241051a1621937fdc46e867ba7ecb56d96ea)
+    #1 0x55637f6dcbd4 in av_malloc libavutil/mem.c:107
+    #2 0x55637f6ba759 in av_buffer_alloc libavutil/buffer.c:82
+    #3 0x55637f6ba83e in av_buffer_allocz libavutil/buffer.c:95
+    #4 0x55637f6bc7dc in pool_alloc_buffer libavutil/buffer.c:369
+    #5 0x55637f6bc7dc in av_buffer_pool_get libavutil/buffer.c:407
+    #6 0x55637f6a0795 in audio_get_buffer libavcodec/get_buffer.c:196
+    #7 0x55637f6a0795 in avcodec_default_get_buffer2 libavcodec/get_buffer.c:287
+    #8 0x55637f696c33 in ff_get_buffer libavcodec/decode.c:1691
+    #9 0x55637f6a1aa2 in mace_decode_frame libavcodec/mace.c:256
+    #10 0x55637f690eb4 in decode_simple_internal libavcodec/decode.c:443
+    #11 0x55637f690eb4 in decode_simple_receive_frame libavcodec/decode.c:601
+    #12 0x55637f690eb4 in ff_decode_receive_frame_internal libavcodec/decode.c:637
+    #13 0x55637f69206c in decode_receive_frame_internal libavcodec/decode.c:654
+    #14 0x55637f692930 in avcodec_send_packet libavcodec/decode.c:730
+    #15 0x55637f6336fa in main /home/wallfacer/local/git/vulnz-poc/ffmpeg-poc/harness.c:27
+    #16 0x7ff4c4027780  (/usr/lib/libc.so.6+0x27780) (BuildId: 6961407ef2e7877eabf5ed8c5a39aea9de7194c1)
+    #17 0x7ff4c40278b8 in __libc_start_main (/usr/lib/libc.so.6+0x278b8) (BuildId: 6961407ef2e7877eabf5ed8c5a39aea9de7194c1)
+    #18 0x55637f632de4 in _start (/home/wallfacer/local/git/vulnz-poc/ffmpeg-poc/harness-8.0.3+0x6ede4) (BuildId: 0b01feba55013f1c5e05d8942f23cc8b35149ec2)
+
+SUMMARY: AddressSanitizer: heap-buffer-overflow libavcodec/mace.c:219 in chomp6
+Shadow bytes around the buggy address:
+  0x7c94c2ddfe00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x7c94c2ddfe80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x7c94c2ddff00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x7c94c2ddff80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x7c94c2de0000: fa fa fa fa fa fa fa fa 00 00 00 00 00 00 00 00
+=>0x7c94c2de0080:[fa]fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x7c94c2de0100: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x7c94c2de0180: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x7c94c2de0200: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x7c94c2de0280: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x7c94c2de0300: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+Shadow byte legend (one shadow byte represents 8 application bytes):
+  Addressable:           00
+  Partially addressable: 01 02 03 04 05 06 07 
+  Heap left redzone:       fa
+  Freed heap region:       fd
+  Stack left redzone:      f1
+  Stack mid redzone:       f2
+  Stack right redzone:     f3
+  Stack after return:      f5
+  Stack use after scope:   f8
+  Global redzone:          f9
+  Global init order:       f6
+  Poisoned by user:        f7
+  Container overflow:      fc
+  Array cookie:            ac
+  Intra object redzone:    bb
+  ASan internal:           fe
+  Left alloca redzone:     ca
+  Right alloca redzone:    cb
+==3594869==ABORTING

@@ -1,0 +1,22 @@
+{
+  "shareWith": "sharee1@localhost",
+  "name": "cal1",
+  "description": "",
+  "providerId": "cal1",
+  "owner": "attacker@evil.remote",
+  "ownerDisplayName": "Attacker",
+  "sharedBy": "attacker@evil.remote",
+  "sharedByDisplayName": "Attacker",
+  "shareType": "user",
+  "resourceType": "calendar",
+  "protocol": {
+    "name": "webdav",
+    "options": {"sharedSecret": "attacker-token", "permissions": "{http://open-cloud-mesh.org/ns}share-permissions"},
+    "version": "v1",
+    "url": "https://nextcloud.remote/remote.php/dav/remote-calendars/abcdef123/cal1_shared_by_user1",
+    "displayName": "Calendar 1",
+    "color": "#ff0000",
+    "access": 2,
+    "components": "VEVENT,VTODO"
+  }
+}

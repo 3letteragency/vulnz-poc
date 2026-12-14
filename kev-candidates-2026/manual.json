@@ -1,0 +1,67 @@
+{
+  "CVE-2026-145717": {
+    "impact": "direct-rce",
+    "public_status": "advisory-only",
+    "note": "Sable Research advisory only; explicitly no public PoC",
+    "cvss": 9.8
+  },
+  "CVE-2026-136858": {
+    "impact": "auth-bypass-supply-chain-rce",
+    "public_status": "scanner-only",
+    "note": "foxcornlab detection-only scanner; build-agent impersonation -> build secrets/supply chain",
+    "cvss": 9.1
+  },
+  "CVE-2026-80325": {
+    "impact": "script-execution",
+    "public_status": "none",
+    "note": "authenticated arbitrary script execution; no public PoC",
+    "cvss": 9.9
+  },
+  "CVE-2023-25915": {
+    "impact": "command-execution",
+    "public_status": "none",
+    "note": "remote arbitrary commands; DIVD advisory only",
+    "cvss": 9.9
+  },
+  "CVE-2026-131530": {
+    "impact": "eval-injection",
+    "public_status": "scanner-only",
+    "note": "Cisco ESA eval injection; only an audit repo found",
+    "cvss": 6.5
+  },
+  "CVE-2026-139934": {
+    "impact": "authz-privilege",
+    "public_status": "none",
+    "note": "Azure APIM incorrect authorization; no public PoC",
+    "cvss": 9.8
+  },
+  "CVE-2026-133303": {
+    "impact": "command-injection",
+    "public_status": "none",
+    "note": "unauth XML injection -> commands; Accenture report, no code",
+    "cvss": 9.0
+  },
+  "CVE-2026-133275": {
+    "impact": "upload-rce",
+    "public_status": "none",
+    "note": "unrestricted upload; no public PoC",
+    "cvss": 5.3
+  },
+  "CVE-2026-133324": {
+    "impact": "auth-bypass",
+    "public_status": "none",
+    "note": "not failing securely; no public PoC",
+    "cvss": 5.3
+  },
+  "CVE-2026-133311": {
+    "impact": "weak-auth",
+    "public_status": "none",
+    "note": "weak authentication; no public PoC",
+    "cvss": 5.9
+  },
+  "CVE-2026-129243": {
+    "impact": "rce-chain",
+    "public_status": "exploit-repo",
+    "note": "Crypto-Cat/geoserver-unauth-rce-poc covers 129243 in the chain"
+  }
+}

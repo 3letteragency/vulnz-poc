@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE server SYSTEM "main-config.dtd">
+
+<server uuid="7c82e9f3-843f-4db0-a2bf-4be37e7703d7">
+  <version number="1047" />
+  <db-compact enabled="true">
+    <scheduler cron="0 0 3 * * ?" />
+  </db-compact>
+  <artifacts maxArtifactSize="314572800" artifact-paths="system/artifacts" maxArtifactsNumber="1000" />
+  <domain-isolation protection-enabled="true" />
+  <git nativeOperationsEnabled="true" />
+  <encryption-settings encryption-key="4fab942d2b8d6c34386e32904b56204f" encryption-strategy="INTERNAL_CONFIG" />
+</server>
+
