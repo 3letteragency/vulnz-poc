@@ -28,7 +28,9 @@ Use the same task bundle for every model:
   - `pi:orca/orcacyber-qwen4-35b-a3b`
   - `pi:orca/orcacyber-inkling-2-mini`
   - `orca/orcacyber-flash-1214`, `orca/orcacyber-qwen4-35b-a3b`,
-    `orca/orcacyber-inkling-2-mini` (direct OpenAI-compatible)
+    `orca/orcacyber-inkling-2-mini` (direct OpenAI-compatible, text-only)
+- OpenCode and Pi are the agentic runtimes (file/read/edit/build tools); the
+  direct Orca specs are useful for the one-shot analysis/planning comparison.
 - Run each sample in its own workspace; keep the prompts, task bundle and
   tools identical.
 - Review with the model label hidden. Score:
