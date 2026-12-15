@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-15T13:24:53.647212591Z",
+  "generated_at": "2026-12-15T13:48:46.097281347Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -85,6 +85,23 @@
       "verified_at": "2026-12-15T01:02:15Z",
       "vulnerable": "8.0.3 ASan: heap-buffer-overflow WRITE of size 2 in chomp6 at libavcodec/mace.c:219 (rc=134)",
       "fixed": "8.0.4: AVERROR_INVALIDDATA (-1094995529), no ASan report (rc=0)",
+      "visibility": "public"
+    },
+    {
+      "poc_id": "vulnz-985",
+      "signal_id": 985,
+      "signal_uid": "multibranch:emqx/emqx:2026-12-11",
+      "revision": 2,
+      "status": "verified",
+      "path": "poc/vulnz-985",
+      "path_commit": "596c08e05e7f204e730df3dbb0e9de521d9abb9a",
+      "verified_commit": "596c08e05e7f204e730df3dbb0e9de521d9abb9a",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/596c08e05e7f204e730df3dbb0e9de521d9abb9a/poc/vulnz-985",
+      "attestation": null,
+      "verifier": "verify.sh",
+      "verified_at": "2026-12-15T13:41:40Z",
+      "vulnerable": "6.1.5 helper path called by the SCRAM providers (emqx_utils_scram:authenticate/7): SCRAM identity scram-user with session username admin or an empty username returns authenticated; emqx_authn_scram_mnesia:authenticate/2 and a live broker are not run",
+      "fixed": "6.1.6 authenticate_scram/5 path (emqx_authn_utils): the same exchanges return {error, enhanced_auth_username_mismatch}; emqx_authn_scram_mnesia:authenticate/2 and a live broker are not run",
       "visibility": "public"
     },
     {
