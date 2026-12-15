@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-15T00:46:17.227014304Z",
+  "generated_at": "2026-12-15T00:46:27.399641747Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -57,18 +57,18 @@
       "poc_id": "vulnz-990",
       "signal_id": 990,
       "signal_uid": "multibranch:ktorio/ktor:2026-12-03",
-      "revision": 1,
+      "revision": 2,
       "status": "verified",
       "path": "poc/vulnz-990",
-      "path_commit": "115046d5934e9597a4bf6d553e59dd436ee17b12",
-      "verified_commit": "115046d5934e9597a4bf6d553e59dd436ee17b12",
-      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/115046d5934e9597a4bf6d553e59dd436ee17b12/poc/vulnz-990",
+      "path_commit": "ab032e4cc72b61b8000b8f3915462feccce783bd",
+      "verified_commit": "ab032e4cc72b61b8000b8f3915462feccce783bd",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/ab032e4cc72b61b8000b8f3915462feccce783bd/poc/vulnz-990",
       "attestation": null,
       "verifier": null,
       "verified_at": "2026-12-14T02:40:00Z",
       "vulnerable": "3.6.1: alice:(empty)=200, alice:secret=200, alice:wrong=401",
       "fixed": "3.6.2: alice:(empty)=401, alice:secret=200, alice:wrong=401",
-      "visibility": "internal"
+      "visibility": "public"
     }
   ]
 }
