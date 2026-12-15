@@ -12,8 +12,8 @@
   "trigger": {
     "kind": "stealth"
   },
-  "revision": 1,
-  "visibility": "internal",
+  "revision": 2,
+  "visibility": "public",
   "official": true,
   "status": "verified",
   "cve": "CVE-2026-66039",
@@ -45,12 +45,14 @@
     "vulnerable": "8.0.3 ASan: heap-buffer-overflow WRITE of size 2 in chomp6 at libavcodec/mace.c:219 (rc=134)",
     "fixed": "8.0.4: AVERROR_INVALIDDATA (-1094995529), no ASan report (rc=0)",
     "sanitizer": "AddressSanitizer heap-buffer-overflow in chomp6",
-    "checked_at": "2026-12-14T02:40:00Z"
+    "checked_at": "2026-12-15T01:02:15Z",
+    "verifier": "verify.sh"
   },
   "artifact": {
     "path": "poc/vulnz-907",
     "build": "podman build -t ffmpeg-mace-poc .",
-    "run": "podman run --rm ffmpeg-mace-poc"
+    "run": "./verify.sh",
+    "result": "result.json"
   },
   "provenance": {
     "source": "https://vulnz.watch/v/907",

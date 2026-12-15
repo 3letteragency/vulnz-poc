@@ -1,0 +1,63 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-907",
+  "signal_id": 907,
+  "signal_uid": "multibranch:ffmpeg/ffmpeg:2026-12-02",
+  "tier": "STEALTH",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 1,
+  "agent": "legacy-import",
+  "lease_until": "",
+  "updated_at": "2026-12-15T01:02:15Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-14T02:40:00Z",
+      "result": "ok",
+      "notes": "migrated verified package; source pinned in poc.json"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-14T02:40:00Z",
+      "result": "ok",
+      "notes": "podman build -t ffmpeg-mace-poc ."
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-14T02:40:00Z",
+      "result": "ok",
+      "notes": "8.0.3 ASan: heap-buffer-overflow WRITE of size 2 in chomp6 at libavcodec/mace.c:219 (rc=134)"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-14T02:40:00Z",
+      "result": "ok",
+      "notes": "8.0.4: AVERROR_INVALIDDATA (-1094995529), no ASan report (rc=0)"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-14T20:38:19Z",
+      "result": "ok",
+      "notes": "legacy artifact retained; verify.sh and result.json added"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-14T20:38:19Z",
+      "result": "info",
+      "notes": "verify.sh added; run pending"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-14T20:38:19Z",
+      "result": "ok",
+      "notes": "review_pending"
+    }
+  ],
+  "artifacts": {
+    "package": "poc/vulnz-907",
+    "result": "result.json",
+    "verify": "verify.sh"
+  },
+  "reason": ""
+}

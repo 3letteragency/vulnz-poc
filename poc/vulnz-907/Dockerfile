@@ -12,6 +12,8 @@ COPY harness.c gen_caf_mace6.py run.sh ./
 # Build the vulnerable (8.0.3) and fixed (8.0.4) release branches,
 # minimal decoder-only, with AddressSanitizer.
 RUN set -eux; \
+    ulimit -n 1024 || true; \
+    export ASAN_OPTIONS=detect_leaks=0; \
     for v in 8.0.3 8.0.4; do \
       git clone --depth 1 --branch "n${v}" https://github.com/FFmpeg/FFmpeg.git "src-${v}"; \
       ( cd "src-${v}"; \
