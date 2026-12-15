@@ -1,0 +1,166 @@
+{
+  "checks": [
+    {
+      "expected": {
+        "attacker_role_in_invited_org": "Editor",
+        "invite_pending_after": 0,
+        "step2_code": "redirect-to-select-org",
+        "step2_status": 200,
+        "version": "13.0.14"
+      },
+      "name": "vulnerable 13.0.14: unverified signup inherits pending invite",
+      "observed": {
+        "attacker_role_in_invited_org": "Editor",
+        "invite_pending_after": 0,
+        "step2_code": "redirect-to-select-org",
+        "step2_status": 200,
+        "version": "13.0.14"
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "attacker_role_in_invited_org": null,
+        "invite_pending_after": 1,
+        "step2_code": "redirect-to-landing-page",
+        "step2_status": 200,
+        "version": "13.0.15"
+      },
+      "name": "fixed 13.0.15: unverified signup does not inherit invite",
+      "observed": {
+        "attacker_role_in_invited_org": null,
+        "invite_pending_after": 1,
+        "step2_code": "redirect-to-landing-page",
+        "step2_status": 200,
+        "version": "13.0.15"
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "padded_account": true,
+        "padded_step2_status": 200
+      },
+      "name": "vulnerable 13.0.14: whitespace-padded e-mail creates shadow account",
+      "observed": {
+        "padded_account": true,
+        "padded_step2_status": 200
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "padded_account": false,
+        "padded_step2_status": 401
+      },
+      "name": "fixed 13.0.15: whitespace-padded e-mail rejected as existing user",
+      "observed": {
+        "padded_account": false,
+        "padded_step2_status": 401
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "invite_pending_after_revoke": 0,
+        "revoked_code_account": true,
+        "revoked_invite_code_status": 200
+      },
+      "name": "vulnerable 13.0.14: revoked invite code accepted as e-mail verification",
+      "observed": {
+        "invite_pending_after_revoke": 0,
+        "revoked_code_account": true,
+        "revoked_invite_code_status": 200
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "invite_pending_after_revoke": 0,
+        "revoked_code_account": false,
+        "revoked_invite_code_status": 404
+      },
+      "name": "fixed 13.0.15: revoked invite code rejected as e-mail verification",
+      "observed": {
+        "invite_pending_after_revoke": 0,
+        "revoked_code_account": false,
+        "revoked_invite_code_status": 404
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "fixed": {
+          "role": "Viewer",
+          "status": 200
+        },
+        "vuln": {
+          "role": "Viewer",
+          "status": 200
+        }
+      },
+      "name": "both versions: intended invite completion still works (control)",
+      "observed": {
+        "fixed": {
+          "role": "Viewer",
+          "status": 200
+        },
+        "vuln": {
+          "role": "Viewer",
+          "status": 200
+        }
+      },
+      "status": "pass"
+    }
+  ],
+  "cve": "CVE-2026-88965",
+  "evidence_digest": "sha256:27d6940296c500c1df7203867b917cf78949f586539f960e0d2fb30a18f79bd2",
+  "observations": {
+    "scenario_a_fixed": {
+      "attacker_account": true,
+      "attacker_role_in_invited_org": null,
+      "expected_version": "13.0.15",
+      "invite_pending_after": 1,
+      "invite_pending_before": 1,
+      "org_id": 2,
+      "padded_account": false,
+      "padded_step2_status": 401,
+      "step2_code": "redirect-to-landing-page",
+      "step2_status": 200,
+      "version": "13.0.15"
+    },
+    "scenario_a_vulnerable": {
+      "attacker_account": true,
+      "attacker_role_in_invited_org": "Editor",
+      "expected_version": "13.0.14",
+      "invite_pending_after": 0,
+      "invite_pending_before": 1,
+      "org_id": 2,
+      "padded_account": true,
+      "padded_step2_status": 200,
+      "step2_code": "redirect-to-select-org",
+      "step2_status": 200,
+      "version": "13.0.14"
+    },
+    "scenario_b_fixed": {
+      "complete_invite_role": "Viewer",
+      "complete_invite_status": 200,
+      "invite_pending_after_revoke": 0,
+      "revoked_code_account": false,
+      "revoked_invite_code_status": 404
+    },
+    "scenario_b_vulnerable": {
+      "complete_invite_role": "Viewer",
+      "complete_invite_status": 200,
+      "invite_pending_after_revoke": 0,
+      "revoked_code_account": true,
+      "revoked_invite_code_status": 200
+    }
+  },
+  "pass": true,
+  "poc_id": "vulnz-734",
+  "product": "grafana/grafana",
+  "signal_id": 734,
+  "verified_at": "2026-12-15T15:25:26Z",
+  "verifier": "verify.sh"
+}

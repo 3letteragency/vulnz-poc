@@ -1,0 +1,122 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-734",
+  "signal_id": 734,
+  "signal_uid": "multibranch:grafana/grafana:2026-12-08",
+  "tier": "LIVE_STEALTH_HIGH_IMPACT",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 2,
+  "agent": "poc-agent-1",
+  "lease_until": "2026-12-15T19:26:02Z",
+  "updated_at": "2026-12-15T15:28:42Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-15T15:06:24Z",
+      "result": "ok",
+      "notes": "claimed; diff-analyst verdict is agent-synthesized (SECURITY_CONFIRMED, auth_bypass, HIGH). Pinned grafana/grafana v13.0.14 (vulnerable) and v13.0.15 (fixed) via sparse git clone; diff of pkg/api/signup.go captured as fix-signup.patch."
+    },
+    {
+      "step": "source",
+      "at": "2026-12-15T15:10:00Z",
+      "result": "ok",
+      "notes": "CVE corrected against grafana.com advisory index: the signup hunk is CVE-2026-88965 (High 7.4), not the batch primary CVE-2026-111006 (plugin URL credential exposure). signal_primary_cve keeps 111006."
+    },
+    {
+      "step": "build",
+      "at": "2026-12-15T15:10:30Z",
+      "result": "ok",
+      "notes": "grafana/grafana:13.0.14@sha256:5b9445edbd1a..., 13.0.15@sha256:29019833a04e..., python:3.12-alpine@sha256:bc21b0346f53...; compose config validated, no build needed (stock images)."
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-15T15:11:30Z",
+      "result": "ok",
+      "notes": "13.0.14: anonymous step2 for victim@example.test -\u003e 200 code=redirect-to-select-org; account Editor of org 2; invite pending 0; padded-email shadow account created; revoked invite code accepted as verification (verify_email_enabled=true)."
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-15T15:12:00Z",
+      "result": "ok",
+      "notes": "13.0.15: same step2 -\u003e 200 code=redirect-to-landing-page, no role in org 2, invite still pending 1; padded email 401; revoked code 404 with no account; intended invite completion still 200."
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T15:16:00Z",
+      "result": "ok",
+      "notes": "poc.py (4 scenarios, 7 checks), docker-compose.yml (4 servers + harness, internal network), verify.sh (fresh-state, digest-checked, fail-closed), fix-signup.patch, expected/*.txt, README.md, analysis.md, poc.json (schema-validated)."
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T15:17:23Z",
+      "result": "ok",
+      "notes": "verify.sh run three times from a clean stack: 7/7 checks pass, evidence_digest stable at sha256:27d6940296c500c1df7203867b917cf78949f586539f960e0d2fb30a18f79bd2."
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T15:17:41Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T15:17:58Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=a88337a5076d evidence_digest=sha256:27d6940296c500c1df7203867b917cf78949f586539f960e0d2fb30a18f79bd2 (shipped result.json preserved)"
+    },
+    {
+      "step": "review",
+      "at": "2026-12-15T15:22:16Z",
+      "result": "fail",
+      "notes": "reviewer: changes_requested (The target and attribution are correct: the feed's batch-primary CVE-2026-111006 is the plugin-URL issue, while the auth_bypass hunk in pkg/api/signup.go is CVE-2026-88965. The liv...)"
+    },
+    {
+      "step": "source",
+      "at": "2026-12-15T15:22:17Z",
+      "result": "ok",
+      "notes": "claimed"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T15:23:10Z",
+      "result": "ok",
+      "notes": "reviewer required_change applied: top-level step was the invalid \"review\" (not in backfill/job.schema.json enum / job_state.py --step choices); set to \"verify\" = last completed checkpoint (clean-copy host verify at 2026-12-15T15:17:58Z, evidence_digest sha256:27d6940296c500c1df7203867b917cf78949f586539f960e0d2fb30a18f79bd2) with state kept at review_pending. Metadata-only: result.json and poc.json.verification.evidence_digest unchanged, no re-run needed. Also added structured provenance fields to poc.json.public_alternatives[]."
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T15:25:40Z",
+      "result": "ok",
+      "notes": "post-correction re-run: ./verify.sh --json exit 0, 7/7 checks, evidence_digest unchanged (sha256:27d6940296c500c1df7203867b917cf78949f586539f960e0d2fb30a18f79bd2), poc.json digest cross-check passed. job.json/poc.json revalidated against backfill/job.schema.json and poc-vetting/poc.schema.json (0 errors)."
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T15:26:02Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T15:26:20Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=ad1f56f3e464 evidence_digest=sha256:27d6940296c500c1df7203867b917cf78949f586539f960e0d2fb30a18f79bd2 (shipped result.json preserved)"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-15T15:28:42Z",
+      "result": "ok",
+      "notes": "review approved; ready for publisher"
+    }
+  ],
+  "artifacts": {
+    "attestation": "verify.sh tears down, recreates and re-observes the whole stack; result.json is regenerated and its evidence_digest cross-checked against poc.json.",
+    "image": "grafana/grafana:13.0.14@sha256:5b9445edbd1a35e7a09a4c5688e03f2138d3f8a1b1b70619707d35dc4388a1bb + grafana/grafana:13.0.15@sha256:29019833a04e907bfcf9f1e02a5f17aaed87398718a8612529a9b80c4980e00c",
+    "image_digest": "sha256:5b9445edbd1a35e7a09a4c5688e03f2138d3f8a1b1b70619707d35dc4388a1bb, sha256:29019833a04e907bfcf9f1e02a5f17aaed87398718a8612529a9b80c4980e00c",
+    "logs": [
+      "expected/vulnerable.txt",
+      "expected/fixed.txt"
+    ],
+    "result": "result.json",
+    "workspace": "poc/vulnz-734"
+  }
+}

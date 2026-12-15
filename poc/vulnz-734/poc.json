@@ -1,0 +1,100 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-734",
+  "name": "Grafana signup invitation takeover (CVE-2026-88965)",
+  "signal_id": 734,
+  "signal_uid": "multibranch:grafana/grafana:2026-12-08",
+  "signal_url": "https://vulnz.watch/v/734",
+  "signal_kind": "MULTI_BRANCH",
+  "signal_primary_cve": "CVE-2026-111006",
+  "origin_signal_id": 734,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "stealth",
+    "reason": "new HIGH stealth auth_bypass (auth_bypass)"
+  },
+  "revision": 1,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": "CVE-2026-88965",
+  "cves": [
+    "CVE-2026-88965"
+  ],
+  "product": {
+    "vendor": "Grafana Labs",
+    "name": "Grafana",
+    "vulnerable": [
+      "13.0.14",
+      "12.4.16",
+      "13.1.11",
+      "13.2.7",
+      "13.3.2"
+    ],
+    "fixed": [
+      "13.0.15",
+      "12.4.17",
+      "13.1.12",
+      "13.2.8",
+      "13.3.3"
+    ]
+  },
+  "bug_class": "authentication-bypass",
+  "impact": {
+    "type": "anonymous visitor registers an e-mail address it does not control; on signup-enabled instances it is added to the inviting organization with the pending invitation's role (up to Admin) and receives a session, the invitation is consumed, and an unverified account squats the address",
+    "auth": "none",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "13.0.14: anonymous POST /api/user/signup/step2 for victim@example.test returns code=redirect-to-select-org, the new account is Editor of the invited org, and the pending invitation disappears; a revoked invitation code is accepted as an e-mail verification code when users.verify_email_enabled=true",
+    "fixed": "13.0.15: the same requests return code=redirect-to-landing-page / 404, the account has no role in the invited org, and the invitation stays pending",
+    "sanitizer": null,
+    "checked_at": "2026-12-15T15:15:17Z",
+    "verifier": "verify.sh",
+    "evidence_digest": "sha256:27d6940296c500c1df7203867b917cf78949f586539f960e0d2fb30a18f79bd2",
+    "attestation": "Four stock digest-pinned grafana/grafana servers on a docker-compose internal network; HTTP observations only, no host mounts, no privileged mode."
+  },
+  "artifact": {
+    "path": "poc/vulnz-734",
+    "build": "docker compose pull vuln fixed vuln-verify fixed-verify harness",
+    "run": "./verify.sh",
+    "source_commit": "c4a7901326a976dbad3ab99e9c1775a08a435c7e",
+    "image": "grafana/grafana:13.0.14, grafana/grafana:13.0.15",
+    "image_digest": "sha256:5b9445edbd1a35e7a09a4c5688e03f2138d3f8a1b1b70619707d35dc4388a1bb, sha256:29019833a04e907bfcf9f1e02a5f17aaed87398718a8612529a9b80c4980e00c",
+    "result": "result.json"
+  },
+  "provenance": {
+    "source": "https://grafana.com/security/security-advisories/cve-2026-88965/",
+    "fix_commit": "c4a7901326a976dbad3ab99e9c1775a08a435c7e",
+    "retrieved_at": "2026-12-15T15:15:17Z"
+  },
+  "safety": {
+    "network": "target-only",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "docker-compose internal network (no default route, no published ports); each Grafana writes SQLite to a tmpfs; harness image is digest-pinned and receives poc.py over stdin. Only public endpoints (/api/health, /api/orgs, /api/org/invites, /api/user/signup/step2, /api/user/invite/complete, /api/user) are exercised."
+  },
+  "public_alternatives": [
+    {
+      "url": "https://grafana.com/security/security-advisories/cve-2026-88965/",
+      "verdict": "upstream-advisory",
+      "source": "grafana-security-advisory",
+      "commit": null,
+      "license": "n/a (advisory text, no code)",
+      "checked_at": "2026-12-15T15:15:17Z",
+      "notes": "High 7.4, CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N. Confirms the exact deltas: no code required without e-mail verification; previously issued (used or revoked) codes accepted; invited role granted without the invitation code; signup-disabled instances unaffected."
+    },
+    {
+      "url": "https://github.com/grafana/grafana/commit/c4a7901326a976dbad3ab99e9c1775a08a435c7e",
+      "verdict": "upstream-fix",
+      "source": "grafana/grafana",
+      "commit": "c4a7901326a976dbad3ab99e9c1775a08a435c7e",
+      "license": "AGPL-3.0-only",
+      "checked_at": "2026-12-15T15:15:17Z",
+      "notes": "Release commit for 13.0.15 applies VUL-2026-0201/0202/0265 and carries the pkg/api/signup.go hunk (EmailVerified gate, temp_user status check, TrimSpace); its diff is byte-identical to fix-signup.patch. No standalone public PoC found (GitHub search for CVE-2026-88965 returns 0 repositories); no third-party PoC code is copied."
+    }
+  ],
+  "brand": "vulnz.watch",
+  "x_post": "CVE-2026-88965 (Grafana, 7.4): with signup on, 13.0.14 hands an anonymous visitor the pending org invitation of any e-mail it types - role included - and consumes it. Revoked invite codes worked as e-mail verification. Fixed in 13.0.15. Stock-image PoC."
+}
