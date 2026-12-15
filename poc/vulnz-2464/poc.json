@@ -1,0 +1,86 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-2464",
+  "name": "ClickHouse HTTP Basic external auth colon user-name identity confusion",
+  "signal_id": 2464,
+  "signal_uid": "multibranch:clickhouse/clickhouse:2026-12-14",
+  "signal_url": "https://vulnz.watch/v/2464",
+  "signal_kind": "MULTI_BRANCH",
+  "signal_primary_cve": null,
+  "origin_signal_id": 2464,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "stealth",
+    "reason": "multi-branch security diff (27.1 / 26.11 / 26.10 / 26.9 / 26.8), no CVE or advisory for this hunk"
+  },
+  "revision": 1,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": null,
+  "cves": [],
+  "product": {
+    "vendor": "ClickHouse",
+    "name": "ClickHouse Server (HTTP external authentication, BASIC scheme)",
+    "vulnerable": [
+      "26.9.55.4",
+      "26.8.64.6"
+    ],
+    "fixed": [
+      "26.9.56.21",
+      "26.8.65.19"
+    ]
+  },
+  "bug_class": "auth-bypass",
+  "impact": {
+    "type": "cross-user identity confusion: a credential valid for user `a` creates a session as the unrelated user `a:b` with its grants (privilege escalation, broken audit attribution)",
+    "auth": "unauthenticated attempt; succeeds with credentials of a different account whose password ends up as the colon suffix",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "26.9.55.4 (real release binary): http BASIC login of `prefix_user:segment` with the password of `prefix_user` returns HTTP 200 / native session currentUser()='prefix_user:segment', the mock RFC 7617 server receives base64('prefix_user:segment:secret') and reads it as user=prefix_user password=segment:secret; the escalated session reads protected.secrets ('vulnz-canary-7f3a') while prefix_user gets ACCESS_DENIED (497)",
+    "fixed": "26.9.56.21 (real release binary): the same login returns Code 516 AUTHENTICATION_FAILED (HTTP 403) and the auth server request counter stays at 0 for both colon-user logins, i.e. no Basic credential is built; prefix_user login, the user's own sha256_password and wrong-password rejection are unchanged",
+    "sanitizer": null,
+    "checked_at": "2026-12-15T12:54:37Z",
+    "verifier": "verify.sh",
+    "result_sha256": "d5ff3ad315aeddbbc4b9b1bdc6ded3bc1e598bd6dab82c3dafbcbc9fcd237db3",
+    "evidence_digest": "8f74a09d70e58b2de1c2dc0dd8f6f5443a7313a7ff5e7b1ae9970f76b4eeb13a",
+    "attestation": "Developer-run attestation, revision 1. verify.sh deletes any stale result.json, builds the sha512-pinned release image, runs both servers with --network=none, and exits 0 only if every check passes, the result is fresh, and the sha256 over the normalized observations equals both this manifest value and expected/evidence_digest.txt. This is not an independent verifier attestation.",
+    "verifier_note": "verify.sh fails closed on a stale result.json, a non-fresh result, pass!=true, a failed check, a missing driver log, or an evidence_digest that differs from the manifest and expected/evidence_digest.txt."
+  },
+  "artifact": {
+    "path": "poc/vulnz-2464",
+    "build": "docker build -t vulnz-2464-poc:local . (sha512-pinned clickhouse-common-static release tarballs, ~2.4 GB image)",
+    "run": "./verify.sh (docker run --network=none --cap-drop=ALL --security-opt=no-new-privileges --memory=3g)",
+    "source_commit": "https://github.com/ClickHouse/ClickHouse/tree/v26.9.55.4-stable vs https://github.com/ClickHouse/ClickHouse/tree/v26.9.56.21-stable",
+    "image": "clickhouse-common-static-26.9.55.4-amd64.tgz (vulnerable), clickhouse-common-static-26.9.56.21-amd64.tgz (fixed)",
+    "image_digest": "sha512:7d805f62dbc100a5fbecceee43e073b2f87b9374a3b25ae6831d41440627dd771cddb267134ca02505d57a57da853b612ca4906d9c0ed69580b1f2df0668dd81 (vulnerable), sha512:f8bc94d6208ff1b56d688a2fae165f8adffe9451f563af254b075515fe079892186408f68b67a51d9347f3aaf6a46f00c47f973e0ce9a5634f4899f1be51d119 (fixed)",
+    "result": "result.json"
+  },
+  "provenance": {
+    "source": "https://vulnz.watch/v/2464",
+    "fix_commit": "b9a723720d960ad172060fb4d3582d6901f5a831",
+    "retrieved_at": "2026-12-15T12:38:00Z"
+  },
+  "safety": {
+    "network": "none",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "Both clickhouse-server instances and the mock external authenticator run on 127.0.0.1 inside one container with --network=none; no published ports, dropped capabilities, no host mounts, throwaway test credentials only. verify.sh rewrites result.json from a fresh run and cross-checks the normalized evidence digest against expected/evidence_digest.txt."
+  },
+  "public_alternatives": [
+    {
+      "url": "https://github.com/ClickHouse/ClickHouse/commit/b9a723720d960ad172060fb4d3582d6901f5a831",
+      "verdict": "upstream fix (public)",
+      "notes": "Commit message documents the bypass verbatim; adds the guard plus an integration test with the same prefix_user / prefix_user:segment scenario used here. Apache-2.0."
+    },
+    {
+      "url": "https://github.com/ClickHouse/ClickHouse/blob/v26.9.56.21-stable/tests/integration/test_external_http_authenticator/test.py",
+      "verdict": "upstream regression test (public)",
+      "notes": "test_user_name_with_colon: the authors' own reproduction of the identity confusion; this PoC reproduces the same primitive against the release binaries and adds the privilege-escalation read."
+    }
+  ],
+  "brand": "vulnz.watch",
+  "x_post": "ClickHouse stealth fix (26.9.56.21 / 26.8.65.19): a user named `a:b` logs in with `a`'s password because HTTP Basic splits at the first colon. Real-binary PoC: 26.9.55.4 opens the session as `a:b` with its grants, 26.9.56.21 rejects it. No CVE."
+}

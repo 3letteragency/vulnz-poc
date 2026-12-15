@@ -1,0 +1,149 @@
+{
+  "checked_at": "2026-12-15T12:54:37Z",
+  "checks": [
+    {
+      "detail": "26.9.55.4",
+      "name": "vulnerable release runs",
+      "status": "pass"
+    },
+    {
+      "detail": "26.9.56.21",
+      "name": "fixed release runs",
+      "status": "pass"
+    },
+    {
+      "detail": "currentUser()='prefix_user:segment' requests=1",
+      "name": "vulnerable: colon user logs in with another user's password",
+      "status": "pass"
+    },
+    {
+      "detail": "ClickHouse sent base64('prefix_user:segment:secret'); RFC 7617 split it at the first colon into user=prefix_user password=segment:secret",
+      "name": "vulnerable: the colon login built a Basic credential for the auth server",
+      "status": "pass"
+    },
+    {
+      "detail": "HTTP status=200",
+      "name": "vulnerable: HTTP interface has the same bypass",
+      "status": "pass"
+    },
+    {
+      "detail": "prefix_user -> ACCESS_DENIED on protected.secrets",
+      "name": "vulnerable: attacker's own account is denied the protected row",
+      "status": "pass"
+    },
+    {
+      "detail": "canary read as prefix_user:segment",
+      "name": "vulnerable: escalated session reads the protected row",
+      "status": "pass"
+    },
+    {
+      "detail": "Code: 516. DB::Exception: Received from 127.0.0.1:9100. DB::Exception: prefix_user:segment: Authentication failed: password is incorrect, or there is no user wi",
+      "name": "fixed: colon user login is refused",
+      "status": "pass"
+    },
+    {
+      "detail": "colon login auth_requests_delta=0, own-password login auth_requests_delta=0",
+      "name": "fixed: no Basic credential is built or sent for a colon user name",
+      "status": "pass"
+    },
+    {
+      "detail": "HTTP status=403",
+      "name": "fixed: HTTP interface refuses the login",
+      "status": "pass"
+    },
+    {
+      "detail": "no session is created",
+      "name": "fixed: escalated session cannot read the protected row",
+      "status": "pass"
+    },
+    {
+      "detail": "currentUser()='prefix_user'",
+      "name": "vulnerable: legit HTTP Basic login of prefix_user still works",
+      "status": "pass"
+    },
+    {
+      "detail": "auth_requests_delta=1",
+      "name": "vulnerable: colon user's own password method still works",
+      "status": "pass"
+    },
+    {
+      "detail": "AUTHENTICATION_FAILED",
+      "name": "vulnerable: wrong password still rejected",
+      "status": "pass"
+    },
+    {
+      "detail": "currentUser()='prefix_user'",
+      "name": "fixed: legit HTTP Basic login of prefix_user still works",
+      "status": "pass"
+    },
+    {
+      "detail": "auth_requests_delta=0",
+      "name": "fixed: colon user's own password method still works",
+      "status": "pass"
+    },
+    {
+      "detail": "AUTHENTICATION_FAILED",
+      "name": "fixed: wrong password still rejected",
+      "status": "pass"
+    },
+    {
+      "detail": "8f74a09d70e58b2de1c2dc0dd8f6f5443a7313a7ff5e7b1ae9970f76b4eeb13a vs pinned 8f74a09d70e58b2de1c2dc0dd8f6f5443a7313a7ff5e7b1ae9970f76b4eeb13a",
+      "name": "normalized observations match the pinned evidence digest",
+      "status": "pass"
+    },
+    {
+      "detail": "checked_at=2026-12-15T12:54:37Z",
+      "name": "result is fresh (not a reused earlier run)",
+      "status": "pass"
+    }
+  ],
+  "container_run_rc": 0,
+  "evidence_digest": "8f74a09d70e58b2de1c2dc0dd8f6f5443a7313a7ff5e7b1ae9970f76b4eeb13a",
+  "fixed": {
+    "observation": "the same login is refused (HTTP 403, AUTHENTICATION_FAILED, no auth request sent)",
+    "release": "v26.9.56.21-stable",
+    "signature": "HTTP 403 + Code 516 AUTHENTICATION_FAILED, auth_requests_delta = 0",
+    "version": "26.9.56.21"
+  },
+  "normalized_observations": {
+    "fixed": {
+      "baseline_canary_denied": true,
+      "baseline_login_ok": true,
+      "baseline_user": "prefix_user",
+      "colon_canary_read": false,
+      "colon_http_ok": false,
+      "colon_http_status": 403,
+      "colon_login_ok": false,
+      "colon_login_requests": 0,
+      "colon_login_user": "",
+      "own_password_ok": true,
+      "own_password_requests": 0,
+      "version": "26.9.56.21",
+      "wrong_password_rejected": true
+    },
+    "vulnerable": {
+      "baseline_canary_denied": true,
+      "baseline_login_ok": true,
+      "baseline_user": "prefix_user",
+      "colon_canary_read": true,
+      "colon_http_ok": true,
+      "colon_http_status": 200,
+      "colon_login_ok": true,
+      "colon_login_requests": 1,
+      "colon_login_user": "prefix_user:segment",
+      "own_password_ok": true,
+      "own_password_requests": 1,
+      "version": "26.9.55.4",
+      "wrong_password_rejected": true
+    }
+  },
+  "pass": true,
+  "poc_id": "vulnz-2464",
+  "verifier": "verify.sh",
+  "vulnerable": {
+    "observation": "login as 'prefix_user:segment' with the password of 'prefix_user' yielded a session as 'prefix_user:segment' and read 'vulnz-canary-7f3a'",
+    "release": "v26.9.55.4-stable",
+    "signature": "HTTP 200 + SELECT currentUser() = 'prefix_user:segment' for a colon user name",
+    "version": "26.9.55.4"
+  }
+}
