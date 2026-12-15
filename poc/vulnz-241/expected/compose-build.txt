@@ -1,0 +1,116 @@
+ Image vulnz-241-redis:local Building 
+ Image vulnz-241-harness:local Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 972B done
+#1 DONE 0.0s
+
+#2 [redis-vuln internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.78kB done
+#2 DONE 0.0s
+
+#3 [harness internal] load build definition from Dockerfile
+#3 transferring dockerfile: 391B done
+#3 DONE 0.0s
+
+#4 [harness internal] load metadata for docker.io/library/python:3.12-alpine@sha256:efcdfa6a6b2fd2afb9c7dfa9a5b288a6f68338b5cfdebe6b637d986067d85757
+#4 DONE 0.0s
+
+#5 [harness internal] load .dockerignore
+#5 transferring context: 2B done
+#5 DONE 0.0s
+
+#6 [redis-vuln internal] load metadata for docker.io/library/debian:bookworm-slim
+#6 DONE 0.2s
+
+#7 [harness 1/4] FROM docker.io/library/python:3.12-alpine@sha256:efcdfa6a6b2fd2afb9c7dfa9a5b288a6f68338b5cfdebe6b637d986067d85757
+#7 resolve docker.io/library/python:3.12-alpine@sha256:efcdfa6a6b2fd2afb9c7dfa9a5b288a6f68338b5cfdebe6b637d986067d85757 0.0s done
+#7 DONE 0.0s
+
+#8 [harness internal] load build context
+#8 transferring context: 28B done
+#8 DONE 0.0s
+
+#9 [harness 3/4] COPY poc.py /work/poc.py
+#9 CACHED
+
+#10 [harness 2/4] WORKDIR /work
+#10 CACHED
+
+#11 [harness 4/4] RUN chmod 0444 /work/poc.py
+#11 CACHED
+
+#12 [harness] exporting to image
+#12 exporting layers
+#12 ...
+
+#5 [redis-vuln internal] load .dockerignore
+#5 transferring context: 2B done
+#5 DONE 0.0s
+
+#13 [redis-vuln build 1/4] FROM docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+#13 resolve docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e 0.1s done
+#13 DONE 0.1s
+
+#14 [redis-vuln internal] load build context
+#14 transferring context: 65B done
+#14 DONE 0.0s
+
+#12 [harness] exporting to image
+#12 exporting layers 0.0s done
+#12 exporting manifest sha256:1f4db99752dbead3adcdbf2377dba2d9f6a0499948e2aaf0e4fe81c1675a79f4 done
+#12 exporting config sha256:109026688d4d2e655bb4b5a1a89c74a1ffa1e9f7c63a705c6181128221919bb7 done
+#12 exporting attestation manifest sha256:e3f6e746d298f377ea6b84e15d0904456f2061d5cce8cd569cd2735cb11f00ce 0.0s done
+#12 exporting manifest list sha256:0e16de622a577a92b7be0ea7183a6a4f37c0cfd21b06818c427bf00cfdc8eb00
+#12 exporting manifest list sha256:0e16de622a577a92b7be0ea7183a6a4f37c0cfd21b06818c427bf00cfdc8eb00 0.0s done
+#12 naming to docker.io/library/vulnz-241-harness:local done
+#12 unpacking to docker.io/library/vulnz-241-harness:local 0.0s done
+#12 DONE 0.2s
+
+#15 [redis-vuln build 3/4] WORKDIR /build
+#15 CACHED
+
+#16 [redis-vuln build 4/4] RUN set -eux;     git clone --depth 1 --branch 8.8.5 https://github.com/redis/redis.git src-8.8.5;     git clone --depth 1 --branch 8.8.6 https://github.com/redis/redis.git src-8.8.6;     test "$(git -C src-8.8.5 rev-parse HEAD)" = c3322e799c581a17d4a66420462f22e4aa27dd89;     test "$(git -C src-8.8.6 rev-parse HEAD)" = 2c30c4009b0ff2aa7f848e420508f80769d37881;     for v in 8.8.5 8.8.6; do       make -C "src-$v" -j"$(nproc)" MALLOC=libc;       test -x "src-$v/src/redis-server";     done
+#16 CACHED
+
+#17 [redis-vuln stage-1 4/8] COPY --from=build /build/src-8.8.6/src/redis-server /opt/redis/8.8.6/redis-server
+#17 CACHED
+
+#18 [redis-vuln stage-1 7/8] RUN chmod 0555 /opt/redis/8.8.5/redis-server /opt/redis/8.8.6/redis-server                   /usr/local/bin/entrypoint.sh  && chmod 0444 /etc/redis/redis.conf
+#18 CACHED
+
+#19 [redis-vuln stage-1 2/8] RUN set -eux;     groupadd -r -g 999 redis;     useradd -r -g redis -u 999 -d /data redis;     mkdir -p /data /opt/redis;     chown redis:redis /data
+#19 CACHED
+
+#20 [redis-vuln stage-1 6/8] COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+#20 CACHED
+
+#21 [redis-vuln stage-1 3/8] COPY --from=build /build/src-8.8.5/src/redis-server /opt/redis/8.8.5/redis-server
+#21 CACHED
+
+#22 [redis-vuln build 2/4] RUN apt-get update  && apt-get install -y --no-install-recommends       build-essential ca-certificates git  && rm -rf /var/lib/apt/lists/*
+#22 CACHED
+
+#23 [redis-vuln stage-1 5/8] COPY redis.conf /etc/redis/redis.conf
+#23 CACHED
+
+#24 [redis-vuln stage-1 8/8] WORKDIR /data
+#24 CACHED
+
+#25 [redis-vuln] exporting to image
+#25 exporting layers done
+#25 exporting manifest sha256:9340c70a9ee87ab8ad45ca784c9df9f43a78c5d51dede4de1a4dc5f8486f6574 done
+#25 exporting config sha256:8914602815136ec5abf7328f3d2dcb5d5ac4a50f6deb3c0120e035c297dcb355 done
+#25 exporting attestation manifest sha256:beacff372a81905c64f4733d3ef3d3ef3fc76ff597eeef066c8f5b7cb20de9a3 0.0s done
+#25 exporting manifest list sha256:8ce52ecfb3defed6298d19d83cf634147e3fd7e5ae3e2e21e13be546a1445696 0.0s done
+#25 naming to docker.io/library/vulnz-241-redis:local
+#25 naming to docker.io/library/vulnz-241-redis:local done
+#25 unpacking to docker.io/library/vulnz-241-redis:local 0.0s done
+#25 DONE 0.2s
+
+#26 [harness] resolving provenance for metadata file
+#26 DONE 0.0s
+
+#27 [redis-vuln] resolving provenance for metadata file
+#27 DONE 0.0s
+ Image vulnz-241-redis:local Built 
+ Image vulnz-241-harness:local Built 

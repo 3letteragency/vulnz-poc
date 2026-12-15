@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-241",
+  "name": "Redis ACL post-revocation privilege escalation (queued MULTI and blocked client)",
+  "signal_id": 241,
+  "signal_uid": "multibranch:redis/redis:2026-12-08",
+  "signal_url": "https://vulnz.watch/v/241",
+  "signal_kind": "MULTI_BRANCH",
+  "signal_primary_cve": null,
+  "origin_signal_id": 241,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "stealth",
+    "reason": "multi-branch security diff (8.12.2, 8.10.5, 8.8.6, 8.2.13, 8.4.10, 8.6.10); no CVE or advisory"
+  },
+  "revision": 1,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": null,
+  "cves": [],
+  "product": {
+    "vendor": "Redis",
+    "name": "Redis Open Source",
+    "vulnerable": [
+      "8.8.5"
+    ],
+    "fixed": [
+      "8.8.6"
+    ]
+  },
+  "bug_class": "acl-auth-bypass-privilege-escalation",
+  "impact": {
+    "type": "after an ACL user is deleted, that user's in-flight MULTI/EXEC commands and woken blocked commands run with the permissions of the default ACL user (all keys and commands on a stock server)",
+    "auth": "requires an authenticated connection of the user being revoked; stock default user is nopass, and the self-revoke shape needs only +multi +exec +acl +eval with no key patterns",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "8.8.5: unprivileged +multi+exec+acl+eval user self-DELUSERs inside MULTI; the queued EVAL writes secret=pwned as default, ACL LOG stays empty, and a revoked BLPOP consumes the pushed element; the client itself receives no reply (io-error)",
+    "fixed": "8.8.6: same transaction leaves secret nil and logs username=(unpriv) object=eval context=multi reason=command; the revoked BLPOP leaves the element in the list",
+    "sanitizer": null,
+    "checked_at": "2026-12-15T17:44:53Z",
+    "verifier": "verify.sh",
+    "attestation": "result.json evidence_digest sha256:77ca74ede35e5cfc66b74b757faeaa034d406c92dd7301d400fc5080d3bba13a (identical across repeated runs)"
+  },
+  "artifact": {
+    "path": "poc/vulnz-241",
+    "build": "docker compose build: the Dockerfile compiles redis-server 8.8.5 and 8.8.6 from the pinned upstream tags (c3322e7, 2c30c40) into one image; verify.sh runs one target container per version on an internal network with no published ports",
+    "run": "./verify.sh",
+    "source_commit": "https://github.com/redis/redis/tree/8.8.5",
+    "image": "vulnz-241-redis:local (built from the pinned tags by verify.sh)",
+    "image_digest": null,
+    "result": "result.json"
+  },
+  "provenance": {
+    "source": "https://vulnz.watch/v/241",
+    "fix_commit": "71c5d94614a894394f56c9683ddb160dbf183019",
+    "retrieved_at": "2026-12-15T17:44:53Z"
+  },
+  "safety": {
+    "network": "target-only",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "Two redis-server containers plus a RESP harness on an internal Docker network without a gateway; no published ports, no egress, no host mounts, read-only root filesystems, tmpfs data dirs, cap_drop ALL, no-new-privileges. The only credentials are throwaway ACL users created by the harness. verify.sh runs 33 assertions and exits non-zero on FAIL."
+  },
+  "public_alternatives": [
+    {
+      "url": "https://github.com/redis/redis/commit/71c5d94614a894394f56c9683ddb160dbf183019",
+      "verdict": "upstream fix commit and public regression tests",
+      "notes": "Commit message documents the MULTI/EXEC, blocked-client and module-name trigger shapes; tests/unit/acl.tcl in 8.8.6 reproduces them with tcl redis_deferring_client. Redis source is tri-licensed RSALv2/SSPLv1/AGPLv3. This harness is independent and asserts server state plus ACL LOG."
+    },
+    {
+      "url": "https://github.com/redis/redis/releases/tag/8.8.6",
+      "verdict": "vendor security release notes, no CVE",
+      "notes": "SECURITY release note: after a client's user was deleted or its authentication revoked, commands it still ran (queued MULTI/EXEC or a blocked command woken before the client was freed) ran as the default user."
+    }
+  ],
+  "brand": "vulnz.watch",
+  "x_post": "Redis 8.8.5->8.8.6 stealth auth fix: a deleted user's client still ran queued MULTI/EXEC work as default. Docker PoC: +multi+exec+acl+eval-only user self-DELUSERs, then writes any key; 8.8.6 denies as (unpriv). No CVE."
+}

@@ -1,0 +1,81 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-241",
+  "signal_id": 241,
+  "signal_uid": "multibranch:redis/redis:2026-12-08",
+  "tier": "LIVE_STEALTH_HIGH_IMPACT",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 1,
+  "agent": "poc-agent-1",
+  "lease_until": "2026-12-15T21:46:06Z",
+  "updated_at": "2026-12-15T17:48:49Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-15T16:50:41Z",
+      "result": "ok",
+      "notes": "claimed"
+    },
+    {
+      "step": "source",
+      "at": "2026-12-15T16:52:02Z",
+      "result": "paused",
+      "notes": "preempted by daemon shutdown"
+    },
+    {
+      "step": "source",
+      "at": "2026-12-15T17:36:38Z",
+      "result": "ok",
+      "notes": "resumed; pinned redis 8.8.5 c3322e7 and 8.8.6 2c30c40; upstream fix diff extracted (fix-acl-unpriv-user.patch, dry-run applies to 8.8.5)"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-15T17:39:00Z",
+      "result": "ok",
+      "notes": "Dockerfile compiles both redis-server binaries from the pinned tags; host has no compiler, so all builds are in-image"
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-15T17:41:00Z",
+      "result": "ok",
+      "notes": "8.8.5: self-DELUSER in MULTI leaves secret=pwned with no ACL denial; revoked BLPOP consumes the pushed element"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-15T17:41:00Z",
+      "result": "ok",
+      "notes": "8.8.6: queued EVAL denied as (unpriv) with ACL LOG entry eval/multi/command; secret nil; blocked element kept"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T17:44:00Z",
+      "result": "ok",
+      "notes": "README, analysis, manifest, x_post, fix patch, expected logs written"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T17:45:50Z",
+      "result": "ok",
+      "notes": "three clean runs, 33/33 checks pass, evidence_digest sha256:77ca74ede35e5cfc66b74b757faeaa034d406c92dd7301d400fc5080d3bba13a unchanged"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T17:46:06Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T17:46:20Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=ab60400d1a17 evidence_digest=sha256:77ca74ede35e5cfc66b74b757faeaa034d406c92dd7301d400fc5080d3bba13a (shipped result.json preserved)"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-15T17:48:49Z",
+      "result": "ok",
+      "notes": "review approved; ready for publisher"
+    }
+  ]
+}

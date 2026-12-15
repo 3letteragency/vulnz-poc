@@ -1,0 +1,1 @@
+Redis 8.8.5->8.8.6 stealth auth fix: a deleted user's client still ran queued MULTI/EXEC work as default. Docker PoC: +multi+exec+acl+eval-only user self-DELUSERs, then writes any key; 8.8.6 denies as (unpriv). No CVE.

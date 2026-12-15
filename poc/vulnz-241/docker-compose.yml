@@ -1,0 +1,76 @@
+# Isolated two-target lab for the Redis ACL post-revocation privilege bug.
+#
+#   redis-vuln  : redis-server 8.8.5 (vulnerable)
+#   redis-fixed : redis-server 8.8.6 (fixed)
+#   harness     : RESP client, drives both targets
+#
+# `poc-net` is internal: no route off the bridge, no published host ports, no
+# host mounts, no privileged containers, no secrets.  The only listener is redis
+# on 6379 inside the network.
+name: vulnz-241
+
+x-hardening: &hardening
+  restart: "no"
+  read_only: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  pids_limit: 128
+  mem_limit: 256m
+  cpus: "1.0"
+  tmpfs:
+    - /data:rw,noexec,nosuid,nodev,size=32m,mode=1777
+  networks:
+    - poc-net
+
+services:
+  redis-vuln:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: vulnz-241-redis:local
+    environment:
+      REDIS_VERSION: "8.8.5"
+    <<: *hardening
+
+  redis-fixed:
+    image: vulnz-241-redis:local
+    pull_policy: never
+    environment:
+      REDIS_VERSION: "8.8.6"
+    depends_on:
+      - redis-vuln
+    <<: *hardening
+
+  harness:
+    build:
+      context: .
+      dockerfile: harness/Dockerfile
+    image: vulnz-241-harness:local
+    depends_on:
+      - redis-vuln
+      - redis-fixed
+    user: "65534:65534"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 128m
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=8m
+    environment:
+      REDIS_VULN_HOST: redis-vuln
+      REDIS_FIXED_HOST: redis-fixed
+      REDIS_PORT: "6379"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    restart: "no"
+    networks:
+      - poc-net
+
+networks:
+  poc-net:
+    internal: true
