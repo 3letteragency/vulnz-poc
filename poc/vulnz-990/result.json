@@ -1,0 +1,33 @@
+{
+  "poc_id": "vulnz-990",
+  "verifier": "verify.sh",
+  "vulnerable": {
+    "version": "3.6.1",
+    "empty": 200,
+    "secret": 200,
+    "wrong": 401
+  },
+  "fixed": {
+    "version": "3.6.2",
+    "empty": 401,
+    "secret": 200,
+    "wrong": 401
+  },
+  "checks": [
+    {
+      "name": "vulnerable accepts empty password",
+      "status": "pass"
+    },
+    {
+      "name": "fixed rejects empty password",
+      "status": "pass"
+    },
+    {
+      "name": "correct password still works",
+      "status": "pass"
+    }
+  ],
+  "pass": true,
+  "test_rc": 0,
+  "verified_at": "2026-12-14T20:45:33Z"
+}

@@ -1,0 +1,63 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-990",
+  "signal_id": 990,
+  "signal_uid": "multibranch:ktorio/ktor:2026-12-03",
+  "tier": "STEALTH",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 1,
+  "agent": "legacy-import",
+  "lease_until": "",
+  "updated_at": "2026-12-15T00:46:07Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-14T02:40:00Z",
+      "result": "ok",
+      "notes": "migrated verified package; source pinned in poc.json"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-14T02:40:00Z",
+      "result": "ok",
+      "notes": "docker compose up -d --build"
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-14T02:40:00Z",
+      "result": "ok",
+      "notes": "3.6.1: alice:(empty)=200, alice:secret=200, alice:wrong=401"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-14T02:40:00Z",
+      "result": "ok",
+      "notes": "3.6.2: alice:(empty)=401, alice:secret=200, alice:wrong=401"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-14T20:38:19Z",
+      "result": "ok",
+      "notes": "legacy artifact retained; verify.sh and result.json added"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-14T20:38:19Z",
+      "result": "info",
+      "notes": "verify.sh added; run pending"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-14T20:38:19Z",
+      "result": "ok",
+      "notes": "review_pending"
+    }
+  ],
+  "artifacts": {
+    "package": "poc/vulnz-990",
+    "result": "result.json",
+    "verify": "verify.sh"
+  },
+  "reason": ""
+}
