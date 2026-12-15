@@ -12,8 +12,8 @@
   "trigger": {
     "kind": "stealth"
   },
-  "revision": 1,
-  "visibility": "internal",
+  "revision": 2,
+  "visibility": "public",
   "official": true,
   "status": "verified",
   "cve": "CVE-2026-142044",
