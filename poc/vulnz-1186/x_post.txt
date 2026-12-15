@@ -1,0 +1,1 @@
+Weaviate MCP hybrid authz bypass: read_data on Movies only still lets a filter cross hasAuthor->Author and use the unreadable collection as a value oracle. Fixed in 1.41.2/1.40.11 (4d9dec4), no CVE. Pinned 1.41.1/1.41.2 container PoC.

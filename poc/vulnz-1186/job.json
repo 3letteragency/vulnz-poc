@@ -1,0 +1,138 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-1186",
+  "signal_id": 1186,
+  "signal_uid": "multibranch:weaviate/weaviate:2026-12-08",
+  "tier": "LIVE_STEALTH_HIGH_IMPACT",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 2,
+  "agent": "poc-agent-1",
+  "lease_until": "2026-12-15T19:46:27Z",
+  "updated_at": "2026-12-15T15:48:58Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-15T15:29:00Z",
+      "result": "ok",
+      "notes": "diff-analyst verdict SECURITY_CONFIRMED auth_bypass; pinned v1.41.1=f584d64ca4c8, v1.41.2=3e7e162d6987; fix 4d9dec4af5e6"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-15T15:33:00Z",
+      "result": "ok",
+      "notes": "docker compose image pair semitechnologies/weaviate:1.41.1 and :1.41.2 plus python probe client"
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-15T15:34:00Z",
+      "result": "ok",
+      "notes": "1.41.1: direct Author query forbidden; hasAuthor-\u003eAuthor filter returns Dune and miss returns no rows"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-15T15:34:30Z",
+      "result": "ok",
+      "notes": "1.41.2: same cross-reference filter and miss return forbidden read_data MCPFilterAuthor; root/plain controls pass"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T15:36:00Z",
+      "result": "ok",
+      "notes": "README, analysis, patch, expected logs, poc.json, Dockerfile, compose"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T15:39:02Z",
+      "result": "ok",
+      "notes": "(rev 1) verify.sh PASS (in-place and clean copy); --json emits pure JSON; stable evidence_digest sha256:af0ec7bea47488ab84f0e30546679354cf64652b42828daf57f209ea4d0e7e4c and byte-identical result.json sha256 d62ecccb033224692bc5d28f0de012f4477abe1516303622d716d1a940779d02"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T15:39:12Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T15:39:19Z",
+      "result": "ok",
+      "notes": "(rev 1) clean-copy host verify.sh exited 0; result sha256=d62ecccb0332 evidence_digest=sha256:af0ec7bea47488ab84f0e30546679354cf64652b42828daf57f209ea4d0e7e4c (shipped result.json preserved)"
+    },
+    {
+      "step": "review",
+      "at": "2026-12-15T15:42:46Z",
+      "result": "fail",
+      "notes": "reviewer: changes_requested (The vulnerability is real and independently reproduced: the host clean-copy run exited 0 with evidence_digest sha256:af0ec7bea47488ab84f0e30546679354cf64652b42828daf57f209ea4d0e7e4...)"
+    },
+    {
+      "step": "source",
+      "at": "2026-12-15T15:42:47Z",
+      "result": "ok",
+      "notes": "claimed"
+    },
+    {
+      "step": "source",
+      "at": "2026-12-15T15:47:00Z",
+      "result": "ok",
+      "notes": "revision 2: no source change; re-confirmed v1.41.1=f584d64ca4c8, v1.41.2=3e7e162d6987, fix 4d9dec4af5e6"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-15T15:43:30Z",
+      "result": "ok",
+      "notes": "digest-pinned images weaviate:1.41.1@sha256:a62665bb..., 1.41.2@sha256:36badcd1..., client base python:3.12.11-alpine3.22@sha256:efcdfa6a..."
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-15T15:44:00Z",
+      "result": "ok",
+      "notes": "1.41.1: direct Author read forbidden; hasAuthor-\u003eAuthor filter returns Dune, miss returns no rows"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-15T15:44:30Z",
+      "result": "ok",
+      "notes": "1.41.2: both cross-reference filter outcomes return forbidden read_data MCPFilterAuthor; root/plain controls pass"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T15:45:00Z",
+      "result": "ok",
+      "notes": "compose internal:true network + mem/cpu/pids limits + read_only/cap_drop/no-new-privileges; public_alternatives structured source/commit/license/checked_at; README/analysis license + pinning"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T15:46:00Z",
+      "result": "ok",
+      "notes": "in-place and clean-copy verify.sh exit 0, 18/18 checks, evidence_digest sha256:6b0ca7f5f79161cdf20e34c83023305660c2975f35728e190435aa8e3b0a22e7, byte-identical result.json sha256 c7e14caa89b5b3f8a5f19719d16a442ce0ee60f66a8151aef0ac5b9c02936f64"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T15:46:27Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T15:46:33Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=c7e14caa89b5 evidence_digest=sha256:6b0ca7f5f79161cdf20e34c83023305660c2975f35728e190435aa8e3b0a22e7 (shipped result.json preserved)"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-15T15:48:58Z",
+      "result": "ok",
+      "notes": "review approved; ready for publisher"
+    }
+  ],
+  "artifacts": {
+    "evidence_digest": "sha256:6b0ca7f5f79161cdf20e34c83023305660c2975f35728e190435aa8e3b0a22e7",
+    "fixed_image_digest": "sha256:36badcd1c48d5da6057aa50d73100e5380f6857eb104e13158e237457a33fb5c",
+    "image_digest": "sha256:a62665bb036f04e23fbc49689e068896e7162e35419d700b955469916ed386eb",
+    "package": "poc/vulnz-1186",
+    "result": "result.json",
+    "result_sha256": "c7e14caa89b5b3f8a5f19719d16a442ce0ee60f66a8151aef0ac5b9c02936f64",
+    "verify": "verify.sh"
+  }
+}

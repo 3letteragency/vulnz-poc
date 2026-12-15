@@ -1,0 +1,144 @@
+{
+  "checks": [
+    {
+      "detail": "version 1.41.1",
+      "name": "vulnerable: probe completed",
+      "status": "pass"
+    },
+    {
+      "expected": "1.41.1",
+      "name": "vulnerable: version",
+      "observed": "1.41.1",
+      "status": "pass"
+    },
+    {
+      "expected": true,
+      "name": "vulnerable: movie_control_ok",
+      "observed": true,
+      "status": "pass"
+    },
+    {
+      "expected": true,
+      "name": "vulnerable: plain_filter_ok",
+      "observed": true,
+      "status": "pass"
+    },
+    {
+      "expected": true,
+      "name": "vulnerable: direct_author_blocked",
+      "observed": true,
+      "status": "pass"
+    },
+    {
+      "expected": true,
+      "name": "vulnerable: xref_hit_leaked",
+      "observed": true,
+      "status": "pass"
+    },
+    {
+      "expected": false,
+      "name": "vulnerable: xref_hit_blocked",
+      "observed": false,
+      "status": "pass"
+    },
+    {
+      "expected": true,
+      "name": "vulnerable: xref_miss_empty",
+      "observed": true,
+      "status": "pass"
+    },
+    {
+      "expected": false,
+      "name": "vulnerable: xref_miss_blocked",
+      "observed": false,
+      "status": "pass"
+    },
+    {
+      "detail": "version 1.41.2",
+      "name": "fixed: probe completed",
+      "status": "pass"
+    },
+    {
+      "expected": "1.41.2",
+      "name": "fixed: version",
+      "observed": "1.41.2",
+      "status": "pass"
+    },
+    {
+      "expected": true,
+      "name": "fixed: movie_control_ok",
+      "observed": true,
+      "status": "pass"
+    },
+    {
+      "expected": true,
+      "name": "fixed: plain_filter_ok",
+      "observed": true,
+      "status": "pass"
+    },
+    {
+      "expected": true,
+      "name": "fixed: direct_author_blocked",
+      "observed": true,
+      "status": "pass"
+    },
+    {
+      "expected": false,
+      "name": "fixed: xref_hit_leaked",
+      "observed": false,
+      "status": "pass"
+    },
+    {
+      "expected": true,
+      "name": "fixed: xref_hit_blocked",
+      "observed": true,
+      "status": "pass"
+    },
+    {
+      "expected": false,
+      "name": "fixed: xref_miss_empty",
+      "observed": false,
+      "status": "pass"
+    },
+    {
+      "expected": true,
+      "name": "fixed: xref_miss_blocked",
+      "observed": true,
+      "status": "pass"
+    }
+  ],
+  "cve": null,
+  "evidence_digest": "sha256:6b0ca7f5f79161cdf20e34c83023305660c2975f35728e190435aa8e3b0a22e7",
+  "fixed": {
+    "direct_author_blocked": true,
+    "image": "semitechnologies/weaviate:1.41.2@sha256:36badcd1c48d5da6057aa50d73100e5380f6857eb104e13158e237457a33fb5c",
+    "movie_control_ok": true,
+    "plain_filter_ok": true,
+    "product": "weaviate",
+    "source_commit": "3e7e162d69871836e4d4bde97eb31b2bd15db176",
+    "version": "1.41.2",
+    "xref_hit_blocked": true,
+    "xref_hit_leaked": false,
+    "xref_miss_blocked": true,
+    "xref_miss_empty": false
+  },
+  "parse_error": null,
+  "pass": true,
+  "poc_id": "vulnz-1186",
+  "probe_rc": 0,
+  "signal_id": 1186,
+  "verifier": "verify.sh",
+  "vulnerable": {
+    "direct_author_blocked": true,
+    "image": "semitechnologies/weaviate:1.41.1@sha256:a62665bb036f04e23fbc49689e068896e7162e35419d700b955469916ed386eb",
+    "movie_control_ok": true,
+    "plain_filter_ok": true,
+    "product": "weaviate",
+    "source_commit": "f584d64ca4c87f525c9dbbf62fb798a5c8edbb3a",
+    "version": "1.41.1",
+    "xref_hit_blocked": false,
+    "xref_hit_leaked": true,
+    "xref_miss_blocked": false,
+    "xref_miss_empty": true
+  }
+}
