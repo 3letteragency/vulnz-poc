@@ -1,0 +1,1 @@
+Metabase 0.65.8: a logged-in user can POST /api/pulse/test for a private dashboard; the test e-mail renders its title and text-card content. Fixed in 0.65.9 via a dashboard read-check. Internal-network container PoC.

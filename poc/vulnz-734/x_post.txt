@@ -1,0 +1,1 @@
+CVE-2026-88965 (Grafana, 7.4): with signup on, 13.0.14 hands an anonymous visitor the pending org invitation of any e-mail it types - role included - and consumes it. Revoked invite codes worked as e-mail verification. Fixed in 13.0.15. Stock-image PoC.

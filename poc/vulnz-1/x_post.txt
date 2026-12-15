@@ -1,0 +1,1 @@
+TeamCity CVE-2026-136858: 2026.2.2 accepts a registration claiming agent 1 with a different token and creates a new (unauthorized) agent; the official 1.0.1 patch returns 403. Container PoC: 200 vs 403, server logs, live attacker session.

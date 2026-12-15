@@ -1,0 +1,1 @@
+ClickHouse row-policy bypass: a SELECT-row-policy user ran CREATE TABLE copy AS url_src, kept the engine credentials and read hidden rows. Fixed in 26.11.19.9/26.8.64.6; 26.9.55.4 (verified) and 26.10.30.10 (src) lack it.
