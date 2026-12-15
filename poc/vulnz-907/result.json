@@ -1,0 +1,25 @@
+{
+  "poc_id": "vulnz-907",
+  "verifier": "verify.sh",
+  "vulnerable": {
+    "version": "8.0.3",
+    "observation": "ASan heap-buffer-overflow in chomp6 (rc=134)"
+  },
+  "fixed": {
+    "version": "8.0.4",
+    "observation": "AVERROR_INVALIDDATA, no ASan report"
+  },
+  "checks": [
+    {
+      "name": "vulnerable ASan signature",
+      "status": "pass"
+    },
+    {
+      "name": "fixed rejects cleanly",
+      "status": "pass"
+    }
+  ],
+  "pass": true,
+  "test_rc": 0,
+  "verified_at": "2026-12-15T01:02:15Z"
+}
