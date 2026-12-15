@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-15T16:50:50.303225282Z",
+  "generated_at": "2026-12-15T17:32:49.839808972Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -102,6 +102,23 @@
       "verified_at": "2026-12-15T16:45:00Z",
       "vulnerable": "26.8.2: POST groups/\u003cdestination\u003e/children returns 204, group reparented under destination, re-issued token reads /clients with 200 (realm-admin)",
       "fixed": "26.8.3: same move returns 403, group stays under ordinary-parent, re-issued token reads /clients with 403. 26.6.10 carries the same GroupUtils.checkAdminGroupRoles guard on the move path (source-verified at tag aafe9ec0); 26.4.19 does not - tag 15e873c6 has no checkAdminGroupRoles anywhere and GroupResource.addChild is unguarded, so 26.4.19 is not fixed",
+      "visibility": "public"
+    },
+    {
+      "poc_id": "vulnz-5903",
+      "signal_id": 5903,
+      "signal_uid": "multibranch:argoproj/argo-cd:2026-12-15",
+      "revision": 1,
+      "status": "verified",
+      "path": "poc/vulnz-5903",
+      "path_commit": "171d62563d3d7f6ff5add5df681b06babc4f11ce",
+      "verified_commit": "171d62563d3d7f6ff5add5df681b06babc4f11ce",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/171d62563d3d7f6ff5add5df681b06babc4f11ce/poc/vulnz-5903",
+      "attestation": null,
+      "verifier": "verify.sh",
+      "verified_at": "2026-12-15T17:26:30Z",
+      "vulnerable": "3.6.6 builtin config lacks safe.bareRepository: after the kustomize write breaks .git/HEAD, git fetch uses the work tree as a bare repo and executes remote.origin.uploadpack (sentinel created; fetch rc 128, 'couldn't find remote ref HEAD').",
+      "fixed": "3.6.7 builtin config sets safe.bareRepository=explicit: git fetch refuses the implicit bare repo (rc 128, 'fatal: cannot use bare repository ... (safe.bareRepository is \\'explicit\\')') and no sentinel is created; benign syncs still exit 0.",
       "visibility": "public"
     },
     {
