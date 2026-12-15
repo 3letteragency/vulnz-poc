@@ -1,0 +1,69 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-2464",
+  "signal_id": 2464,
+  "signal_uid": "multibranch:clickhouse/clickhouse:2026-12-14",
+  "tier": "LIVE_STEALTH_HIGH_IMPACT",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 1,
+  "agent": "poc-agent-1",
+  "lease_until": "2026-12-15T16:56:03Z",
+  "updated_at": "2026-12-15T13:00:09Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-15T12:35:40Z",
+      "result": "ok",
+      "notes": "diff-analyst verdict SECURITY_CONFIRMED (agent:diff-analyst); picked src/Access/ExternalAuthenticators.cpp checkHTTPBasicCredentials (auth_bypass); fix commit b9a723720d960ad172060fb4d3582d6901f5a831; vulnerable v26.9.55.4-stable, fixed v26.9.56.21-stable"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-15T12:44:00Z",
+      "result": "ok",
+      "notes": "pinned release tarballs downloaded and sha512-verified; image vulnz-2464-poc:local (2.39 GB) built with both clickhouse binaries"
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-15T12:49:00Z",
+      "result": "ok",
+      "notes": "26.9.55.4: colon login with prefix_user's password yields session prefix_user:segment and reads the protected canary; auth server sees base64('prefix_user:segment:secret')"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-15T12:50:00Z",
+      "result": "ok",
+      "notes": "26.9.56.21: same login -\u003e Code 516 AUTHENTICATION_FAILED / HTTP 403, zero auth requests; legit login and own sha256 password unaffected"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T12:52:00Z",
+      "result": "ok",
+      "notes": "README.md, analysis.md, Dockerfile, run.sh, poc.py, verify.sh, fix patch, expected/, poc.json, x_post.txt"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T12:55:10Z",
+      "result": "ok",
+      "notes": "./verify.sh hardened to fail closed on a stale result, missing driver log, non-fresh result, failed check, or an evidence_digest that differs from poc.json and expected/evidence_digest.txt; 19/19 PASS in place at 2026-12-15T12:54:37Z (result.json sha256 d5ff3ad315aeddbbc4b9b1bdc6ded3bc1e598bd6dab82c3dafbcbc9fcd237db3) and 19/19 PASS in a clean copy at 2026-12-15T12:55:00Z; evidence_digest sha256:8f74a09d70e58b2de1c2dc0dd8f6f5443a7313a7ff5e7b1ae9970f76b4eeb13a"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T12:56:03Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T12:56:12Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=d4d0b007d824 evidence_digest=8f74a09d70e58b2de1c2dc0dd8f6f5443a7313a7ff5e7b1ae9970f76b4eeb13a (shipped result.json preserved)"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-15T13:00:09Z",
+      "result": "ok",
+      "notes": "review approved; ready for publisher"
+    }
+  ]
+}

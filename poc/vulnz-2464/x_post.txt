@@ -1,0 +1,1 @@
+ClickHouse stealth fix (26.9.56.21 / 26.8.65.19): a user named `a:b` logs in with `a`'s password because HTTP Basic splits at the first colon. Real-binary PoC: 26.9.55.4 opens the session as `a:b` with its grants, 26.9.56.21 rejects it. No CVE.
