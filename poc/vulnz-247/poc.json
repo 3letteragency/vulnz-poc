@@ -12,8 +12,8 @@
   "trigger": {
     "kind": "stealth"
   },
-  "revision": 1,
-  "visibility": "internal",
+  "revision": 2,
+  "visibility": "public",
   "official": true,
   "status": "verified",
   "cve": null,
@@ -43,17 +43,20 @@
     "vulnerable": "35.0.3: initial=201 update=201; DB token=attacker-token permissions=15",
     "fixed": "35.0.4: initial=201 update=403; DB token=token-one permissions=1",
     "sanitizer": null,
-    "checked_at": "2026-12-14T02:40:00Z"
+    "checked_at": "2026-12-14T21:05:18Z",
+    "verifier": "verify.sh",
+    "attestation": null
   },
   "artifact": {
     "path": "poc/vulnz-247",
-    "build": "docker compose up -d",
-    "run": "./test.sh"
+    "build": "docker compose up -d (nextcloud:35.0.3-apache, nextcloud:35.0.4-apache)",
+    "run": "./verify.sh",
+    "result": "result.json"
   },
   "provenance": {
     "source": "https://vulnz.watch/v/247",
     "fix_commit": "b943241870faa6fab274f9948e99ee31ac34eb4c",
-    "retrieved_at": "2026-12-14T11:50:00Z"
+    "retrieved_at": "2026-12-14T21:05:18Z"
   },
   "safety": {
     "network": "target-only",

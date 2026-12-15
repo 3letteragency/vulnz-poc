@@ -1,0 +1,88 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-247",
+  "signal_id": 247,
+  "signal_uid": "multibranch:nextcloud/server:2026-12-10",
+  "tier": "STEALTH",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 2,
+  "agent": "poc-agent-1",
+  "preempted": true,
+  "reason": "",
+  "updated_at": "2026-12-15T00:46:07Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-14T02:40:00Z",
+      "result": "ok",
+      "notes": "migrated verified package; source pinned in poc.json"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-14T02:40:00Z",
+      "result": "ok",
+      "notes": "docker compose up -d"
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-14T02:40:00Z",
+      "result": "ok",
+      "notes": "35.0.3: initial=201 update=201; DB token=attacker-token permissions=15"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-14T02:40:00Z",
+      "result": "ok",
+      "notes": "35.0.4: initial=201 update=403; DB token=token-one permissions=1"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-14T20:38:19Z",
+      "result": "ok",
+      "notes": "legacy artifact retained; verify.sh and result.json added"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-14T20:38:19Z",
+      "result": "info",
+      "notes": "verify.sh added; run pending"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-14T20:38:19Z",
+      "result": "ok",
+      "notes": "review_pending"
+    },
+    {
+      "step": "source",
+      "at": "2026-12-14T20:57:49Z",
+      "result": "ok",
+      "notes": "claimed"
+    },
+    {
+      "step": "failed",
+      "at": "2026-12-14T21:09:18Z",
+      "result": "fail",
+      "notes": "developer harness: opencode returned invalid JSON"
+    },
+    {
+      "step": "source",
+      "at": "2026-12-15T00:44:30Z",
+      "result": "ok",
+      "notes": "claimed"
+    },
+    {
+      "step": "source",
+      "at": "2026-12-15T00:45:01Z",
+      "result": "paused",
+      "notes": "preempted by daemon shutdown"
+    }
+  ],
+  "artifacts": {
+    "package": "poc/vulnz-247",
+    "result": "result.json",
+    "verify": "verify.sh"
+  },
+  "lease_until": ""
+}

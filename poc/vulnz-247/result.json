@@ -1,0 +1,61 @@
+{
+  "poc_id": "vulnz-247",
+  "verifier": "verify.sh",
+  "vulnerable": {
+    "version": "35.0.3",
+    "initial": 201,
+    "update": 201,
+    "db": "{\"token\":\"attacker-token\",\"permissions\":15}"
+  },
+  "fixed": {
+    "version": "35.0.4",
+    "initial": 201,
+    "update": 403,
+    "db": "{\"token\":\"token-one\",\"permissions\":1}"
+  },
+  "checks": [
+    {
+      "name": "vulnerable initial share accepted",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable forged update accepted",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable row stores attacker token",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable row grants read/write permissions",
+      "status": "pass"
+    },
+    {
+      "name": "fixed initial share accepted",
+      "status": "pass"
+    },
+    {
+      "name": "fixed forged update rejected",
+      "status": "pass"
+    },
+    {
+      "name": "fixed row keeps original token",
+      "status": "pass"
+    },
+    {
+      "name": "fixed row keeps read-only permissions",
+      "status": "pass"
+    },
+    {
+      "name": "trigger exit status is zero",
+      "status": "pass"
+    },
+    {
+      "name": "test harness reported PASS",
+      "status": "pass"
+    }
+  ],
+  "pass": true,
+  "test_rc": 0,
+  "verified_at": "2026-12-14T21:05:18Z"
+}

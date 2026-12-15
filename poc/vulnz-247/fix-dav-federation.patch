@@ -1,0 +1,1410 @@
+From b943241870faa6fab274f9948e99ee31ac34eb4c Mon Sep 17 00:00:00 2001
+From: Grigory Vodyanov <scratchx@gmx.com>
+Date: Fri, 27 Nov 2026 15:31:24 +0100
+Subject: [PATCH] fix(dav): scope federated and public access to shares
+
+Federated calendar authentication now only accepts a share token for
+the shared calendar itself and paths below it. Remote users only have
+incoming shares, so their calendar home refuses new collections, and
+principals/remote-users is no longer listed, like the other principal
+collections.
+
+An incoming OCM calendar share for a calendar the recipient already
+has is only taken as an update if it carries the current token or is
+signed by the server hosting the calendar. Re-sharing keeps the
+existing token, and a downgrade to read-only is stored locally even if
+the remote server cannot be informed.
+
+Requests that PublicAuth handles as public now match whole path
+segments, run without the session's logged-in user, and only get what
+is granted to the public principal by name, not what is granted to
+authenticated users. Principal searches return nothing for them, and
+the public calendar root gets an explicit read ACL.
+
+Assisted-by: ClaudeCode:claude-opus-5-5
+Signed-off-by: Grigory Vodyanov <scratchx@gmx.com>
+---
+ .../Federation/CalendarFederationProvider.php |  35 ++
+ .../Federation/FederatedCalendarAuth.php      |   3 +-
+ .../Federation/FederationSharingService.php   |  51 ++-
+ .../Federation/RemoteUserCalendarHome.php     |   7 +
+ apps/dav/lib/CalDAV/PublicCalendarRoot.php    |  16 +-
+ apps/dav/lib/Connector/Sabre/DavAclPlugin.php |  36 +-
+ apps/dav/lib/DAV/PublicAuth.php               |   4 +-
+ apps/dav/lib/RootCollection.php               |   1 +
+ apps/dav/lib/Server.php                       |   2 +-
+ .../CalendarFederationProviderTest.php        | 172 +++++++-
+ .../Federation/FederatedCalendarAuthTest.php  |  20 +
+ .../FederationSharingServiceTest.php          | 383 +++++++++++++++++-
+ .../Federation/RemoteUserCalendarHomeTest.php |  21 +
+ .../unit/CalDAV/PublicCalendarRootTest.php    |  10 +
+ .../Sabre/DavAclPluginPublicPrincipalTest.php | 106 +++++
+ apps/dav/tests/unit/DAV/PublicAuthTest.php    |  69 ++++
+ apps/dav/tests/unit/RootCollectionTest.php    |  63 +++
+ 17 files changed, 972 insertions(+), 27 deletions(-)
+ create mode 100644 apps/dav/tests/unit/Connector/Sabre/DavAclPluginPublicPrincipalTest.php
+ create mode 100644 apps/dav/tests/unit/DAV/PublicAuthTest.php
+ create mode 100644 apps/dav/tests/unit/RootCollectionTest.php
+
+diff --git a/apps/dav/lib/CalDAV/Federation/CalendarFederationProvider.php b/apps/dav/lib/CalDAV/Federation/CalendarFederationProvider.php
+index d9b800255ee33..f9c78fd8bcc81 100644
+--- a/apps/dav/lib/CalDAV/Federation/CalendarFederationProvider.php
++++ b/apps/dav/lib/CalDAV/Federation/CalendarFederationProvider.php
+@@ -23,6 +23,9 @@
+ use OCP\Federation\ICloudFederationShare;
+ use OCP\Federation\ICloudIdManager;
+ use OCP\Federation\IValidationAwareCloudFederationProvider;
++use OCP\OCM\IOCMDiscoveryService;
++use OCP\Security\Signature\Exceptions\SignatureException;
++use OCP\Security\Signature\ISignatureManager;
+ use OCP\Share\Exceptions\ShareNotFound;
+ use Psr\Log\LoggerInterface;
+ 
+@@ -38,6 +41,8 @@ public function __construct(
+ 		private readonly IJobList $jobList,
+ 		private readonly ICloudIdManager $cloudIdManager,
+ 		private readonly FederatedCalendarInvitationService $invitationService,
++		private readonly IOCMDiscoveryService $ocmDiscoveryService,
++		private readonly ISignatureManager $signatureManager,
+ 	) {
+ 	}
+ 
+@@ -140,6 +145,18 @@ public function shareReceived(ICloudFederationShare $share): string {
+ 			$calendar->setState(FederatedCalendarEntity::STATE_PENDING);
+ 			$calendar = $this->federatedCalendarMapper->insert($calendar);
+ 		} else {
++			if (!$this->isPartyToCalendar($share, $calendar)) {
++				$this->logger->warning('Received a federated calendar share for an existing calendar from an unrelated sender', [
++					'calendar' => $calendar->getRemoteUrl(),
++					'owner' => $share->getOwner(),
++				]);
++				throw new ProviderCouldNotAddShareException(
++					'Calendar is already shared with the sharee',
++					'',
++					Http::STATUS_FORBIDDEN,
++				);
++			}
++
+ 			$calendar->setToken($share->getShareSecret());
+ 			$calendar->setPermissions($permissions);
+ 			$calendar->setComponents($components);
+@@ -237,6 +254,24 @@ private function handleSyncCalendarNotification(array $notification): array {
+ 		return [];
+ 	}
+ 
++	/**
++	 * Owner and sharer of an incoming share are claims of the sender. Only accept changes to an
++	 * existing calendar if the share carries its current token or is signed by the hosting server.
++	 */
++	private function isPartyToCalendar(ICloudFederationShare $share, FederatedCalendarEntity $calendar): bool {
++		if (hash_equals($calendar->getToken(), $share->getShareSecret())) {
++			return true;
++		}
++
++		try {
++			$signedRequest = $this->ocmDiscoveryService->getIncomingSignedRequest($share->getOwner());
++			return $signedRequest !== null
++				&& $signedRequest->getOrigin() === $this->signatureManager->extractIdentityFromUri($calendar->getRemoteUrl());
++		} catch (SignatureException) {
++			return false;
++		}
++	}
++
+ 	/**
+ 	 * @return array{0: CalendarFederationProtocolV1, 1: string, 2: string, 3: ?string, 4: int, 5: string}|null
+ 	 *                                                                                                          [parsed protocol, calendarUrl, displayName, color, access, components], or null when
+diff --git a/apps/dav/lib/CalDAV/Federation/FederatedCalendarAuth.php b/apps/dav/lib/CalDAV/Federation/FederatedCalendarAuth.php
+index 402d871d0be7c..952b5355f6ad5 100644
+--- a/apps/dav/lib/CalDAV/Federation/FederatedCalendarAuth.php
++++ b/apps/dav/lib/CalDAV/Federation/FederatedCalendarAuth.php
+@@ -48,7 +48,8 @@ private function validateUserPass(
+ 			$ownerPrincipalUri = $row['principaluri'];
+ 			[, $ownerUserId] = \Sabre\Uri\split($ownerPrincipalUri);
+ 			$shareUri = $row['uri'] . '_shared_by_' . $ownerUserId;
+-			if (str_starts_with($requestPath, "remote-calendars/$remoteUserPrincipalId/$shareUri")) {
++			$sharePath = "remote-calendars/$remoteUserPrincipalId/$shareUri";
++			if ($requestPath === $sharePath || str_starts_with($requestPath, "$sharePath/")) {
+ 				// Yes? -> return early
+ 				return $remoteUserPrincipalUri;
+ 			}
+diff --git a/apps/dav/lib/CalDAV/Federation/FederationSharingService.php b/apps/dav/lib/CalDAV/Federation/FederationSharingService.php
+index 3ac9148b2a9c5..ad721b3084466 100644
+--- a/apps/dav/lib/CalDAV/Federation/FederationSharingService.php
++++ b/apps/dav/lib/CalDAV/Federation/FederationSharingService.php
+@@ -11,6 +11,7 @@
+ 
+ use OCA\DAV\CalDAV\Federation\Protocol\CalendarFederationProtocolV1;
+ use OCA\DAV\DAV\RemoteUserPrincipalBackend;
++use OCA\DAV\DAV\Sharing\Backend;
+ use OCA\DAV\DAV\Sharing\IShareable;
+ use OCA\DAV\DAV\Sharing\SharingMapper;
+ use OCP\AppFramework\Http;
+@@ -62,7 +63,7 @@ private function decodeRemoteUserPrincipal(string $principal): ?string {
+ 
+ 	/**
+ 	 * Send a calendar share to a remote instance and create a federated share locally if it is
+-	 * accepted.
++	 * accepted. Downgrading an existing share to read-only is applied locally in any case.
+ 	 *
+ 	 * @param IShareable $shareable The calendar to be shared.
+ 	 * @param string $principal The principal to share with (should be a remote user principal).
+@@ -71,14 +72,6 @@ private function decodeRemoteUserPrincipal(string $principal): ?string {
+ 	public function shareWith(IShareable $shareable, string $principal, int $access): void {
+ 		$baseError = 'Failed to create federated calendar share: ';
+ 
+-		if (!$this->config->isOutgoingServer2serverShareEnabled()) {
+-			$this->logger->error('cannot share with remote user because federated sharing is disabled on this instance', [
+-				'shareable' => $shareable->getName(),
+-				'encodedShareWith' => $principal,
+-			]);
+-			return;
+-		}
+-
+ 		// 1. Validate share data
+ 		$shareWith = $this->decodeRemoteUserPrincipal($principal);
+ 		if ($shareWith === null) {
+@@ -114,7 +107,43 @@ public function shareWith(IShareable $shareable, string $principal, int $access)
+ 
+ 		$displayName = $getProp('{DAV:}displayname') ?? '';
+ 
+-		$token = $this->random->generate(32);
++		// The remote server only accepts changes to an existing share that carry its current token
++		$shareWithEncoded = base64_encode($shareWith);
++		$shareWithPrincipalUri = RemoteUserPrincipalBackend::PRINCIPAL_PREFIX . '/' . $shareWithEncoded;
++		$existingShares = $this->sharingMapper->getSharesByPrincipalsAndResource(
++			[$shareWithPrincipalUri],
++			$shareable->getResourceId(),
++			'calendar',
++		);
++		$existingShare = $existingShares[0] ?? null;
++
++		// A downgrade to read-only must not depend on the remote server accepting the new offer
++		if ($existingShare !== null
++			&& $access === Backend::ACCESS_READ
++			&& (int)$existingShare['access'] !== Backend::ACCESS_READ) {
++			$this->sharingMapper->deleteShare(
++				$shareable->getResourceId(),
++				'calendar',
++				$shareWithPrincipalUri,
++			);
++			$this->sharingMapper->shareWithToken(
++				$shareable->getResourceId(),
++				'calendar',
++				Backend::ACCESS_READ,
++				$shareWithPrincipalUri,
++				$existingShare['token'],
++			);
++		}
++
++		if (!$this->config->isOutgoingServer2serverShareEnabled()) {
++			$this->logger->error('cannot share with remote user because federated sharing is disabled on this instance', [
++				'shareable' => $shareable->getName(),
++				'encodedShareWith' => $principal,
++			]);
++			return;
++		}
++
++		$token = $existingShare['token'] ?? $this->random->generate(32);
+ 		$share = $this->federationFactory->getCloudFederationShare(
+ 			$shareWith,
+ 			$shareable->getName(),
+@@ -131,7 +160,6 @@ public function shareWith(IShareable $shareable, string $principal, int $access)
+ 		);
+ 
+ 		// 2. Send share to federated instance
+-		$shareWithEncoded = base64_encode($shareWith);
+ 		$relativeCalendarUrl = "remote-calendars/$shareWithEncoded/" . $calendar->getName() . '_shared_by_' . $ownerUid;
+ 		$calendarUrl = $this->url->linkTo('', 'remote.php') . "/dav/$relativeCalendarUrl";
+ 		$calendarUrl = $this->url->getAbsoluteURL($calendarUrl);
+@@ -172,7 +200,6 @@ public function shareWith(IShareable $shareable, string $principal, int $access)
+ 		}
+ 
+ 		// 3. Create a local DAV share to track the token for authentication
+-		$shareWithPrincipalUri = RemoteUserPrincipalBackend::PRINCIPAL_PREFIX . '/' . $shareWithEncoded;
+ 		$this->sharingMapper->deleteShare(
+ 			$shareable->getResourceId(),
+ 			'calendar',
+diff --git a/apps/dav/lib/CalDAV/Federation/RemoteUserCalendarHome.php b/apps/dav/lib/CalDAV/Federation/RemoteUserCalendarHome.php
+index 5dfdc23b32bd9..f6b3b5b2cae07 100644
+--- a/apps/dav/lib/CalDAV/Federation/RemoteUserCalendarHome.php
++++ b/apps/dav/lib/CalDAV/Federation/RemoteUserCalendarHome.php
+@@ -15,7 +15,9 @@
+ use Psr\Log\LoggerInterface;
+ use Sabre\CalDAV\Backend;
+ use Sabre\CalDAV\CalendarHome;
++use Sabre\DAV\Exception\MethodNotAllowed;
+ use Sabre\DAV\Exception\NotFound;
++use Sabre\DAV\MkCol;
+ 
+ class RemoteUserCalendarHome extends CalendarHome {
+ 	public function __construct(
+@@ -66,4 +68,9 @@ public function getChildren(): array {
+ 
+ 		return $objects;
+ 	}
++
++	#[\Override]
++	public function createExtendedCollection($name, MkCol $mkCol): void {
++		throw new MethodNotAllowed('Remote users can not create calendars or subscriptions');
++	}
+ }
+diff --git a/apps/dav/lib/CalDAV/PublicCalendarRoot.php b/apps/dav/lib/CalDAV/PublicCalendarRoot.php
+index 96d5ca8a46039..4809ad1bf468c 100644
+--- a/apps/dav/lib/CalDAV/PublicCalendarRoot.php
++++ b/apps/dav/lib/CalDAV/PublicCalendarRoot.php
+@@ -15,9 +15,12 @@
+ use Psr\Log\LoggerInterface;
+ use Sabre\DAV\Collection;
+ use Sabre\DAV\Exception\NotFound;
++use Sabre\DAVACL\ACLTrait;
++use Sabre\DAVACL\IACL;
+ use Sabre\Uri;
+ 
+-class PublicCalendarRoot extends Collection {
++class PublicCalendarRoot extends Collection implements IACL {
++	use ACLTrait;
+ 
+ 	/**
+ 	 * PublicCalendarRoot constructor.
+@@ -65,6 +68,17 @@ public function getChildren() {
+ 		return [];
+ 	}
+ 
++	#[\Override]
++	public function getACL(): array {
++		return [
++			[
++				'privilege' => '{DAV:}read',
++				'principal' => '{DAV:}all',
++				'protected' => true,
++			],
++		];
++	}
++
+ 	/**
+ 	 * Checks if the public calendar should be visible or not, based on
+ 	 * the configuration of the `hide_disabled_user_shares` setting within
+diff --git a/apps/dav/lib/Connector/Sabre/DavAclPlugin.php b/apps/dav/lib/Connector/Sabre/DavAclPlugin.php
+index 77a8163b5fa07..e3deb464b321d 100644
+--- a/apps/dav/lib/Connector/Sabre/DavAclPlugin.php
++++ b/apps/dav/lib/Connector/Sabre/DavAclPlugin.php
+@@ -45,7 +45,16 @@ class DavAclPlugin extends \Sabre\DAVACL\Plugin {
+ 		'{http://calendarserver.org/ns/}calendar-proxy-write-for',
+ 	];
+ 
+-	public function __construct() {
++	private const PUBLIC_PRINCIPAL = 'principals/system/public';
++
++	/**
++	 * @param bool $restrictPublicPrincipal Grant the public principal only the
++	 *                                      privileges given to it by name, not
++	 *                                      those given to {DAV:}authenticated
++	 */
++	public function __construct(
++		private bool $restrictPublicPrincipal = false,
++	) {
+ 		$this->hideNodesFromListings = true;
+ 		$this->allowUnauthenticatedAccess = false;
+ 	}
+@@ -57,6 +66,31 @@ public function initialize(Server $server) {
+ 		$server->on('report', [$this, 'beforeReport'], 50);
+ 	}
+ 
++	#[\Override]
++	public function getAcl($node) {
++		$acl = parent::getAcl($node);
++		if (!$this->isPublicPrincipalRestricted()) {
++			return $acl;
++		}
++		return array_values(array_filter(
++			$acl,
++			static fn (array $ace): bool => $ace['principal'] !== '{DAV:}authenticated',
++		));
++	}
++
++	#[\Override]
++	public function principalSearch(array $searchProperties, array $requestedProperties, $collectionUri = null, $test = 'allof') {
++		if ($this->isPublicPrincipalRestricted()) {
++			return [];
++		}
++		return parent::principalSearch($searchProperties, $requestedProperties, $collectionUri, $test);
++	}
++
++	private function isPublicPrincipalRestricted(): bool {
++		return $this->restrictPublicPrincipal
++			&& $this->getCurrentUserPrincipal() === self::PUBLIC_PRINCIPAL;
++	}
++
+ 	#[\Override]
+ 	public function checkPrivileges($uri, $privileges, $recursion = self::R_PARENT, $throwExceptions = true) {
+ 		$access = parent::checkPrivileges($uri, $privileges, $recursion, false);
+diff --git a/apps/dav/lib/DAV/PublicAuth.php b/apps/dav/lib/DAV/PublicAuth.php
+index 34b9e20d09ae0..4c9ae72cf38f3 100644
+--- a/apps/dav/lib/DAV/PublicAuth.php
++++ b/apps/dav/lib/DAV/PublicAuth.php
+@@ -55,6 +55,8 @@ public function __construct() {
+ 	#[\Override]
+ 	public function check(RequestInterface $request, ResponseInterface $response) {
+ 		if ($this->isRequestPublic($request)) {
++			// Public requests are handled without the session's logged-in user
++			\OC_User::setIncognitoMode(true);
+ 			return [true, 'principals/system/public'];
+ 		}
+ 		return [false, 'No public access to this resource.'];
+@@ -74,7 +76,7 @@ public function challenge(RequestInterface $request, ResponseInterface $response
+ 	private function isRequestPublic(RequestInterface $request) {
+ 		$url = $request->getPath();
+ 		$matchingUrls = array_filter($this->publicURLs, function ($publicUrl) use ($url) {
+-			return str_starts_with($url, $publicUrl);
++			return $url === $publicUrl || str_starts_with($url, $publicUrl . '/');
+ 		});
+ 		return !empty($matchingUrls);
+ 	}
+diff --git a/apps/dav/lib/RootCollection.php b/apps/dav/lib/RootCollection.php
+index 41e5163afa26b..eace79f78e043 100644
+--- a/apps/dav/lib/RootCollection.php
++++ b/apps/dav/lib/RootCollection.php
+@@ -99,6 +99,7 @@ public function __construct() {
+ 		$calendarResourcePrincipals = new Collection($calendarResourcePrincipalBackend, 'principals/calendar-resources');
+ 		$calendarRoomPrincipals = new Collection($calendarRoomPrincipalBackend, 'principals/calendar-rooms');
+ 		$remoteUserPrincipals = new Collection($remoteUserPrincipalBackend, RemoteUserPrincipalBackend::PRINCIPAL_PREFIX);
++		$remoteUserPrincipals->disableListing = $disableListing;
+ 		$calendarSharingBackend = Server::get(Backend::class);
+ 
+ 		$filesCollection = new Files\RootCollection($userPrincipalBackend, 'principals/users');
+diff --git a/apps/dav/lib/Server.php b/apps/dav/lib/Server.php
+index 21b0ba2f2cc52..0558f4fdd972c 100644
+--- a/apps/dav/lib/Server.php
++++ b/apps/dav/lib/Server.php
+@@ -194,7 +194,7 @@ public function __construct(
+ 		$this->server->addPlugin(new \Sabre\DAV\Sync\Plugin());
+ 
+ 		// acl
+-		$acl = new DavAclPlugin();
++		$acl = new DavAclPlugin(restrictPublicPrincipal: true);
+ 		$acl->principalCollectionSet = [
+ 			'principals/users',
+ 			'principals/groups',
+diff --git a/apps/dav/tests/unit/CalDAV/Federation/CalendarFederationProviderTest.php b/apps/dav/tests/unit/CalDAV/Federation/CalendarFederationProviderTest.php
+index 7ad323e81b365..457a6fb516333 100644
+--- a/apps/dav/tests/unit/CalDAV/Federation/CalendarFederationProviderTest.php
++++ b/apps/dav/tests/unit/CalDAV/Federation/CalendarFederationProviderTest.php
+@@ -22,6 +22,10 @@
+ use OCP\Federation\ICloudFederationShare;
+ use OCP\Federation\ICloudId;
+ use OCP\Federation\ICloudIdManager;
++use OCP\OCM\IOCMDiscoveryService;
++use OCP\Security\Signature\Exceptions\IncomingRequestException;
++use OCP\Security\Signature\IIncomingSignedRequest;
++use OCP\Security\Signature\ISignatureManager;
+ use OCP\Share\Exceptions\ShareNotFound;
+ use PHPUnit\Framework\Attributes\DataProvider;
+ use PHPUnit\Framework\MockObject\MockObject;
+@@ -37,6 +41,8 @@ class CalendarFederationProviderTest extends TestCase {
+ 	private IJobList&MockObject $jobList;
+ 	private ICloudIdManager&MockObject $cloudIdManager;
+ 	private FederatedCalendarInvitationService&MockObject $invitationService;
++	private IOCMDiscoveryService&MockObject $ocmDiscoveryService;
++	private ISignatureManager&MockObject $signatureManager;
+ 
+ 	protected function setUp(): void {
+ 		parent::setUp();
+@@ -47,6 +53,8 @@ protected function setUp(): void {
+ 		$this->jobList = $this->createMock(JobList::class);
+ 		$this->cloudIdManager = $this->createMock(ICloudIdManager::class);
+ 		$this->invitationService = $this->createMock(FederatedCalendarInvitationService::class);
++		$this->ocmDiscoveryService = $this->createMock(IOCMDiscoveryService::class);
++		$this->signatureManager = $this->createMock(ISignatureManager::class);
+ 
+ 		$this->calendarFederationProvider = new CalendarFederationProvider(
+ 			$this->logger,
+@@ -55,6 +63,8 @@ protected function setUp(): void {
+ 			$this->jobList,
+ 			$this->cloudIdManager,
+ 			$this->invitationService,
++			$this->ocmDiscoveryService,
++			$this->signatureManager,
+ 		);
+ 	}
+ 
+@@ -229,6 +239,8 @@ public function testShareReceivedWithExistingCalendar(): void {
+ 			->willReturn('sharee1');
+ 		$share->method('getShareSecret')
+ 			->willReturn('new-token');
++		$share->method('getOwner')
++			->willReturn('user1@nextcloud.remote');
+ 		$share->method('getSharedBy')
+ 			->willReturn('user1@nextcloud.remote');
+ 		$share->method('getSharedByDisplayName')
+@@ -260,6 +272,18 @@ public function testShareReceivedWithExistingCalendar(): void {
+ 			)
+ 			->willReturn($existingCalendar);
+ 
++		$signedRequest = $this->createMock(IIncomingSignedRequest::class);
++		$signedRequest->method('getOrigin')
++			->willReturn('nextcloud.remote');
++		$this->ocmDiscoveryService->expects(self::once())
++			->method('getIncomingSignedRequest')
++			->with('user1@nextcloud.remote')
++			->willReturn($signedRequest);
++		$this->signatureManager->expects(self::once())
++			->method('extractIdentityFromUri')
++			->with('https://nextcloud.remote/remote.php/dav/remote-calendars/abcdef123/cal1_shared_by_user1')
++			->willReturn('nextcloud.remote');
++
+ 		$this->federatedCalendarMapper->expects(self::never())
+ 			->method('insert');
+ 
+@@ -305,7 +329,7 @@ public function testShareReceivedWithExistingPendingCalendar(): void {
+ 		$share->method('getShareWith')
+ 			->willReturn('sharee1');
+ 		$share->method('getShareSecret')
+-			->willReturn('new-token');
++			->willReturn('token');
+ 		$share->method('getOwner')
+ 			->willReturn('user1@nextcloud.remote');
+ 		$share->method('getSharedBy')
+@@ -326,18 +350,20 @@ public function testShareReceivedWithExistingPendingCalendar(): void {
+ 		$existingCalendar->setPrincipaluri('principals/users/sharee1');
+ 		$existingCalendar->setUri('ae4b8ab904076fff2b955ea21b1a0d92');
+ 		$existingCalendar->setRemoteUrl('https://nextcloud.remote/remote.php/dav/remote-calendars/abcdef123/cal1_shared_by_user1');
+-		$existingCalendar->setToken('old-token');
++		$existingCalendar->setToken('token');
+ 		$existingCalendar->setState(FederatedCalendarEntity::STATE_PENDING);
+ 
+ 		$this->federatedCalendarMapper->expects(self::once())
+ 			->method('findByUri')
+ 			->willReturn($existingCalendar);
++		$this->ocmDiscoveryService->expects(self::never())
++			->method('getIncomingSignedRequest');
+ 		$this->federatedCalendarMapper->expects(self::never())
+ 			->method('insert');
+ 		$this->federatedCalendarMapper->expects(self::once())
+ 			->method('update')
+ 			->willReturnCallback(function (FederatedCalendarEntity $calendar) {
+-				$this->assertEquals('new-token', $calendar->getToken());
++				$this->assertEquals('token', $calendar->getToken());
+ 				$this->assertEquals(FederatedCalendarEntity::STATE_PENDING, $calendar->getState());
+ 				// A pending invitation keeps showing the sharer's metadata
+ 				$this->assertEquals('Calendar 1', $calendar->getDisplayName());
+@@ -364,6 +390,146 @@ public function testShareReceivedWithExistingPendingCalendar(): void {
+ 		$this->assertEquals(10, $this->calendarFederationProvider->shareReceived($share));
+ 	}
+ 
++	public static function provideUnrelatedSenderData(): array {
++		return [
++			'unsigned, accepted' => [null, FederatedCalendarEntity::STATE_ACCEPTED],
++			'unsigned, pending' => [null, FederatedCalendarEntity::STATE_PENDING],
++			'signed by another server, accepted' => ['other.remote', FederatedCalendarEntity::STATE_ACCEPTED],
++			'signed by another server, pending' => ['other.remote', FederatedCalendarEntity::STATE_PENDING],
++		];
++	}
++
++	#[DataProvider('provideUnrelatedSenderData')]
++	public function testShareReceivedWithExistingCalendarFromUnrelatedSender(?string $signedOrigin, int $state): void {
++		$share = $this->createMock(ICloudFederationShare::class);
++		$share->method('getShareType')
++			->willReturn('user');
++		$share->method('getProtocol')
++			->willReturn([
++				'version' => 'v1',
++				'url' => 'https://nextcloud.remote/remote.php/dav/remote-calendars/abcdef123/cal1_shared_by_user1',
++				'displayName' => 'Calendar 1',
++				'color' => '#ff0000',
++				'access' => 2,
++				'components' => 'VEVENT,VTODO',
++			]);
++		$share->method('getShareWith')
++			->willReturn('sharee1');
++		$share->method('getShareSecret')
++			->willReturn('new-token');
++		$share->method('getOwner')
++			->willReturn('user1@nextcloud.remote');
++		$share->method('getSharedBy')
++			->willReturn('user1@nextcloud.remote');
++		$share->method('getSharedByDisplayName')
++			->willReturn('User 1');
++
++		$this->calendarFederationConfig->expects(self::once())
++			->method('isFederationEnabled')
++			->willReturn(true);
++
++		$this->calendarFederationConfig->expects(self::once())
++			->method('isIncomingServer2serverShareEnabled')
++			->willReturn(true);
++
++		$existingCalendar = new FederatedCalendarEntity();
++		$existingCalendar->setId(10);
++		$existingCalendar->setPrincipaluri('principals/users/sharee1');
++		$existingCalendar->setUri('ae4b8ab904076fff2b955ea21b1a0d92');
++		$existingCalendar->setRemoteUrl('https://nextcloud.remote/remote.php/dav/remote-calendars/abcdef123/cal1_shared_by_user1');
++		$existingCalendar->setToken('old-token');
++		$existingCalendar->setSharedBy('user1@nextcloud.remote');
++		$existingCalendar->setPermissions(1);
++		$existingCalendar->setState($state);
++
++		$this->federatedCalendarMapper->expects(self::once())
++			->method('findByUri')
++			->willReturn($existingCalendar);
++
++		$signedRequest = null;
++		if ($signedOrigin !== null) {
++			$signedRequest = $this->createMock(IIncomingSignedRequest::class);
++			$signedRequest->method('getOrigin')
++				->willReturn($signedOrigin);
++		}
++		$this->ocmDiscoveryService->expects(self::once())
++			->method('getIncomingSignedRequest')
++			->willReturn($signedRequest);
++		$this->signatureManager->method('extractIdentityFromUri')
++			->willReturn('nextcloud.remote');
++
++		$this->assertExistingCalendarIsNotTouched();
++
++		$this->expectException(ProviderCouldNotAddShareException::class);
++		$this->expectExceptionMessage('Calendar is already shared with the sharee');
++		$this->expectExceptionCode(403);
++		$this->calendarFederationProvider->shareReceived($share);
++	}
++
++	public function testShareReceivedWithExistingCalendarAndInvalidSignature(): void {
++		$share = $this->createMock(ICloudFederationShare::class);
++		$share->method('getShareType')
++			->willReturn('user');
++		$share->method('getProtocol')
++			->willReturn([
++				'version' => 'v1',
++				'url' => 'https://nextcloud.remote/remote.php/dav/remote-calendars/abcdef123/cal1_shared_by_user1',
++				'displayName' => 'Calendar 1',
++				'color' => '#ff0000',
++				'access' => 2,
++				'components' => 'VEVENT,VTODO',
++			]);
++		$share->method('getShareWith')
++			->willReturn('sharee1');
++		$share->method('getShareSecret')
++			->willReturn('new-token');
++		$share->method('getOwner')
++			->willReturn('user1@nextcloud.remote');
++
++		$this->calendarFederationConfig->expects(self::once())
++			->method('isFederationEnabled')
++			->willReturn(true);
++
++		$this->calendarFederationConfig->expects(self::once())
++			->method('isIncomingServer2serverShareEnabled')
++			->willReturn(true);
++
++		$existingCalendar = new FederatedCalendarEntity();
++		$existingCalendar->setId(10);
++		$existingCalendar->setRemoteUrl('https://nextcloud.remote/remote.php/dav/remote-calendars/abcdef123/cal1_shared_by_user1');
++		$existingCalendar->setToken('old-token');
++		$existingCalendar->setState(FederatedCalendarEntity::STATE_ACCEPTED);
++
++		$this->federatedCalendarMapper->expects(self::once())
++			->method('findByUri')
++			->willReturn($existingCalendar);
++
++		$this->ocmDiscoveryService->expects(self::once())
++			->method('getIncomingSignedRequest')
++			->willThrowException(new IncomingRequestException('Invalid signature'));
++
++		$this->assertExistingCalendarIsNotTouched();
++
++		$this->expectException(ProviderCouldNotAddShareException::class);
++		$this->expectExceptionCode(403);
++		$this->calendarFederationProvider->shareReceived($share);
++	}
++
++	private function assertExistingCalendarIsNotTouched(): void {
++		$this->federatedCalendarMapper->expects(self::never())
++			->method('insert');
++		$this->federatedCalendarMapper->expects(self::never())
++			->method('update');
++		$this->invitationService->expects(self::never())
++			->method('shouldAutoAccept');
++		$this->invitationService->expects(self::never())
++			->method('accept');
++		$this->invitationService->expects(self::never())
++			->method('notifyAboutNewShare');
++		$this->jobList->expects(self::never())
++			->method('add');
++	}
++
+ 	public function testShareReceivedWithInvalidProtocolVersion(): void {
+ 		$share = $this->createMock(ICloudFederationShare::class);
+ 		$share->method('getShareType')
+diff --git a/apps/dav/tests/unit/CalDAV/Federation/FederatedCalendarAuthTest.php b/apps/dav/tests/unit/CalDAV/Federation/FederatedCalendarAuthTest.php
+index aa6822257500a..788da7a0c81e9 100644
+--- a/apps/dav/tests/unit/CalDAV/Federation/FederatedCalendarAuthTest.php
++++ b/apps/dav/tests/unit/CalDAV/Federation/FederatedCalendarAuthTest.php
+@@ -54,6 +54,12 @@ public static function provideCheckData(): array {
+ 				],
+ 				[true, 'principals/remote-users/abcdef123'],
+ 			],
++			[
++				'remote-calendars/abcdef123/cal1_shared_by_user1/event.ics',
++				self::encodeBasicAuthHeader(['abcdef123', 'token']),
++				[['uri' => 'cal1', 'principaluri' => 'principals/users/user1']],
++				[true, 'principals/remote-users/abcdef123'],
++			],
+ 
+ 			// Invalid basic auth header
+ 			[
+@@ -106,6 +112,20 @@ public static function provideCheckData(): array {
+ 				[['uri' => 'cal1', 'principaluri' => 'principals/users/user2']],
+ 				[false, 'Username or password was incorrect'],
+ 			],
++
++			// Sibling of the shared calendar with the same prefix
++			[
++				'remote-calendars/abcdef123/cal1_shared_by_user1-sibling',
++				self::encodeBasicAuthHeader(['abcdef123', 'token']),
++				[['uri' => 'cal1', 'principaluri' => 'principals/users/user1']],
++				[false, 'Username or password was incorrect'],
++			],
++			[
++				'remote-calendars/abcdef123/cal1_shared_by_user1-sibling/event.ics',
++				self::encodeBasicAuthHeader(['abcdef123', 'token']),
++				[['uri' => 'cal1', 'principaluri' => 'principals/users/user1']],
++				[false, 'Username or password was incorrect'],
++			],
+ 		];
+ 	}
+ 
+diff --git a/apps/dav/tests/unit/CalDAV/Federation/FederationSharingServiceTest.php b/apps/dav/tests/unit/CalDAV/Federation/FederationSharingServiceTest.php
+index 9a1ae90cf8e04..9c9b3a09869ab 100644
+--- a/apps/dav/tests/unit/CalDAV/Federation/FederationSharingServiceTest.php
++++ b/apps/dav/tests/unit/CalDAV/Federation/FederationSharingServiceTest.php
+@@ -103,6 +103,10 @@ public function testShareWith(): void {
+ 			->with('host1')
+ 			->willReturn($hostUser);
+ 
++		$this->sharingMapper->expects(self::once())
++			->method('getSharesByPrincipalsAndResource')
++			->with(['principals/remote-users/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl'], 10, 'calendar')
++			->willReturn([]);
+ 		$this->random->expects(self::once())
+ 			->method('generate')
+ 			->with(32)
+@@ -181,6 +185,130 @@ public function testShareWith(): void {
+ 		);
+ 	}
+ 
++	public function testShareWithKeepsTokenOfExistingShare(): void {
++		$shareable = $this->createMock(Calendar::class);
++		$shareable->method('getOwner')
++			->willReturn('principals/users/host1');
++		$shareable->method('getName')
++			->willReturn('cal1');
++		$shareable->method('getResourceId')
++			->willReturn(10);
++		$shareable->method('getProperties')
++			->willReturnCallback(static fn (array $props) => match ($props[0]) {
++				'{DAV:}displayname' => ['{DAV:}displayname' => 'Calendar 1'],
++				'{http://apple.com/ns/ical/}calendar-color' => [
++					'{http://apple.com/ns/ical/}calendar-color' => '#ff0000',
++				],
++				'{urn:ietf:params:xml:ns:caldav}supported-calendar-component-set' => [
++					'{urn:ietf:params:xml:ns:caldav}supported-calendar-component-set' => new SupportedCalendarComponentSet([
++						'VEVENT',
++						'VTODO',
++					]),
++				]
++			});
++
++		$this->config->expects(self::once())
++			->method('isOutgoingServer2serverShareEnabled')
++			->willReturn(true);
++
++		$hostUser = $this->createMock(IUser::class);
++		$hostUser->method('getCloudId')
++			->willReturn('host1@nextcloud.host');
++		$hostUser->method('getDisplayName')
++			->willReturn('Host 1');
++		$hostUser->method('getUID')
++			->willReturn('host1');
++		$this->userManager->expects(self::once())
++			->method('get')
++			->with('host1')
++			->willReturn($hostUser);
++
++		$this->sharingMapper->expects(self::once())
++			->method('getSharesByPrincipalsAndResource')
++			->with(['principals/remote-users/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl'], 10, 'calendar')
++			->willReturn([[
++				'principaluri' => 'principals/remote-users/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl',
++				'type' => 'calendar',
++				'access' => 3,
++				'resourceid' => 10,
++				'token' => 'existing-token',
++			]]);
++		$this->random->expects(self::never())
++			->method('generate');
++
++		$share = $this->createMock(ICloudFederationShare::class);
++		$share->expects(self::once())
++			->method('getProtocol')
++			->willReturn([
++				'preservedValue1' => 'foobar',
++				'preservedValue2' => 'baz',
++			]);
++		$share->expects(self::once())
++			->method('setProtocol')
++			->with([
++				'preservedValue1' => 'foobar',
++				'preservedValue2' => 'baz',
++				'version' => 'v1',
++				'url' => 'https://nextcloud.host/remote.php/dav/remote-calendars/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl/cal1_shared_by_host1',
++				'displayName' => 'Calendar 1',
++				'color' => '#ff0000',
++				'access' => 2,
++				'components' => 'VEVENT,VTODO',
++			]);
++		$this->federationFactory->expects(self::once())
++			->method('getCloudFederationShare')
++			->with(
++				'remote1@nextcloud.remote',
++				'cal1',
++				'Calendar 1',
++				'calendar',
++				'host1@nextcloud.host',
++				'Host 1',
++				'host1@nextcloud.host',
++				'Host 1',
++				'existing-token',
++				'user',
++				'calendar',
++			)
++			->willReturn($share);
++
++		$this->url->expects(self::once())
++			->method('linkTo')
++			->with('', 'remote.php')
++			->willReturn('/remote.php');
++		$this->url->expects(self::once())
++			->method('getAbsoluteURL')
++			->with('/remote.php/dav/remote-calendars/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl/cal1_shared_by_host1')
++			->willReturn('https://nextcloud.host/remote.php/dav/remote-calendars/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl/cal1_shared_by_host1');
++
++		$response = $this->createMock(IResponse::class);
++		$response->method('getStatusCode')
++			->willReturn(201);
++		$this->federationManager->expects(self::once())
++			->method('sendCloudShare')
++			->with($share)
++			->willReturn($response);
++
++		$this->sharingMapper->expects(self::once())
++			->method('deleteShare')
++			->with(10, 'calendar', 'principals/remote-users/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl');
++		$this->sharingMapper->expects(self::once())
++			->method('shareWithToken')
++			->with(
++				10,
++				'calendar',
++				2,
++				'principals/remote-users/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl',
++				'existing-token',
++			);
++
++		$this->federationSharingService->shareWith(
++			$shareable,
++			'principals/remote-users/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl',
++			2, // Read-write
++		);
++	}
++
+ 	public function testShareWithWithFailingFederationManager(): void {
+ 		$shareable = $this->createMock(Calendar::class);
+ 		$shareable->method('getOwner')
+@@ -398,18 +526,16 @@ public function testShareWithWithUnsuccessfulResponse(): void {
+ 	}
+ 
+ 	public function testShareWithWithOutgoingServer2serverShareDisabled(): void {
+-		$shareable = $this->createMock(Calendar::class);
+-		$shareable->method('getOwner')
+-			->willReturn('principals/users/host1');
+-		$shareable->method('getName')
+-			->willReturn('cal1');
++		$shareable = $this->createDowngradeTestCalendar();
+ 
+ 		$this->config->expects(self::once())
+ 			->method('isOutgoingServer2serverShareEnabled')
+ 			->willReturn(false);
+ 
+-		$this->userManager->expects(self::never())
+-			->method('get');
++		$this->mockHostUser();
++		$this->sharingMapper->expects(self::once())
++			->method('getSharesByPrincipalsAndResource')
++			->willReturn([]);
+ 
+ 		$this->federationManager->expects(self::never())
+ 			->method('sendCloudShare');
+@@ -510,4 +636,247 @@ public function testShareWithWithInvalidShareable(): void {
+ 			3, // Read-only
+ 		);
+ 	}
++
++	private function createDowngradeTestCalendar(): Calendar&MockObject {
++		$shareable = $this->createMock(Calendar::class);
++		$shareable->method('getOwner')
++			->willReturn('principals/users/host1');
++		$shareable->method('getName')
++			->willReturn('cal1');
++		$shareable->method('getResourceId')
++			->willReturn(10);
++		$shareable->method('getProperties')
++			->willReturn([]);
++		return $shareable;
++	}
++
++	private function mockHostUser(): void {
++		$hostUser = $this->createMock(IUser::class);
++		$hostUser->method('getCloudId')
++			->willReturn('host1@nextcloud.host');
++		$hostUser->method('getDisplayName')
++			->willReturn('Host 1');
++		$hostUser->method('getUID')
++			->willReturn('host1');
++		$this->userManager->method('get')
++			->with('host1')
++			->willReturn($hostUser);
++	}
++
++	private function mockExistingShare(int $access): void {
++		$this->sharingMapper->expects(self::once())
++			->method('getSharesByPrincipalsAndResource')
++			->with(['principals/remote-users/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl'], 10, 'calendar')
++			->willReturn([[
++				'principaluri' => 'principals/remote-users/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl',
++				'type' => 'calendar',
++				'access' => $access,
++				'resourceid' => 10,
++				'token' => 'existing-token',
++			]]);
++		$this->random->expects(self::never())
++			->method('generate');
++	}
++
++	private function mockCloudShare(): ICloudFederationShare&MockObject {
++		$share = $this->createMock(ICloudFederationShare::class);
++		$share->method('getProtocol')
++			->willReturn([]);
++		$this->federationFactory->expects(self::once())
++			->method('getCloudFederationShare')
++			->willReturn($share);
++		$this->url->method('linkTo')
++			->willReturn('/remote.php');
++		$this->url->method('getAbsoluteURL')
++			->willReturnArgument(0);
++		return $share;
++	}
++
++	public static function provideRemoteFailureData(): array {
++		return [
++			'exception' => [null],
++			'service unavailable' => [503],
++			'bad request' => [400],
++		];
++	}
++
++	private function mockRemoteFailure(ICloudFederationShare $share, ?int $statusCode): void {
++		if ($statusCode === null) {
++			$this->federationManager->expects(self::once())
++				->method('sendCloudShare')
++				->with($share)
++				->willThrowException(new OCMProviderException());
++			return;
++		}
++
++		$response = $this->createMock(IResponse::class);
++		$response->method('getStatusCode')
++			->willReturn($statusCode);
++		$this->federationManager->expects(self::once())
++			->method('sendCloudShare')
++			->with($share)
++			->willReturn($response);
++	}
++
++	#[DataProvider(methodName: 'provideRemoteFailureData')]
++	public function testShareWithDowngradesExistingShareIfRemoteFails(?int $statusCode): void {
++		$shareable = $this->createDowngradeTestCalendar();
++		$this->config->method('isOutgoingServer2serverShareEnabled')
++			->willReturn(true);
++		$this->mockHostUser();
++		$this->mockExistingShare(2);
++		$share = $this->mockCloudShare();
++		$this->mockRemoteFailure($share, $statusCode);
++
++		$this->sharingMapper->expects(self::once())
++			->method('deleteShare')
++			->with(10, 'calendar', 'principals/remote-users/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl');
++		$this->sharingMapper->expects(self::once())
++			->method('shareWithToken')
++			->with(
++				10,
++				'calendar',
++				3,
++				'principals/remote-users/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl',
++				'existing-token',
++			);
++
++		$this->federationSharingService->shareWith(
++			$shareable,
++			'principals/remote-users/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl',
++			3, // Read-only
++		);
++	}
++
++	public function testShareWithDowngradesExistingShareIfOutgoingServer2serverShareDisabled(): void {
++		$shareable = $this->createDowngradeTestCalendar();
++		$this->config->method('isOutgoingServer2serverShareEnabled')
++			->willReturn(false);
++		$this->mockHostUser();
++		$this->mockExistingShare(2);
++
++		$this->federationManager->expects(self::never())
++			->method('sendCloudShare');
++		$this->sharingMapper->expects(self::once())
++			->method('deleteShare')
++			->with(10, 'calendar', 'principals/remote-users/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl');
++		$this->sharingMapper->expects(self::once())
++			->method('shareWithToken')
++			->with(
++				10,
++				'calendar',
++				3,
++				'principals/remote-users/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl',
++				'existing-token',
++			);
++
++		$this->federationSharingService->shareWith(
++			$shareable,
++			'principals/remote-users/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl',
++			3, // Read-only
++		);
++	}
++
++	public function testShareWithDowngradesExistingShareIfRemoteAccepts(): void {
++		$shareable = $this->createDowngradeTestCalendar();
++		$this->config->method('isOutgoingServer2serverShareEnabled')
++			->willReturn(true);
++		$this->mockHostUser();
++		$this->mockExistingShare(2);
++		$share = $this->mockCloudShare();
++
++		$response = $this->createMock(IResponse::class);
++		$response->method('getStatusCode')
++			->willReturn(201);
++		$this->federationManager->expects(self::once())
++			->method('sendCloudShare')
++			->with($share)
++			->willReturn($response);
++
++		$this->sharingMapper->expects(self::atLeastOnce())
++			->method('deleteShare')
++			->with(10, 'calendar', 'principals/remote-users/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl');
++		$this->sharingMapper->expects(self::atLeastOnce())
++			->method('shareWithToken')
++			->with(
++				10,
++				'calendar',
++				3,
++				'principals/remote-users/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl',
++				'existing-token',
++			);
++
++		$this->federationSharingService->shareWith(
++			$shareable,
++			'principals/remote-users/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl',
++			3, // Read-only
++		);
++	}
++
++	#[DataProvider(methodName: 'provideRemoteFailureData')]
++	public function testShareWithKeepsExistingShareOnFailedUpgrade(?int $statusCode): void {
++		$shareable = $this->createDowngradeTestCalendar();
++		$this->config->method('isOutgoingServer2serverShareEnabled')
++			->willReturn(true);
++		$this->mockHostUser();
++		$this->mockExistingShare(3);
++		$share = $this->mockCloudShare();
++		$this->mockRemoteFailure($share, $statusCode);
++
++		$this->sharingMapper->expects(self::never())
++			->method('deleteShare');
++		$this->sharingMapper->expects(self::never())
++			->method('shareWithToken');
++
++		$this->federationSharingService->shareWith(
++			$shareable,
++			'principals/remote-users/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl',
++			2, // Read-write
++		);
++	}
++
++	public function testShareWithKeepsReadOnlyShareIfRemoteFails(): void {
++		$shareable = $this->createDowngradeTestCalendar();
++		$this->config->method('isOutgoingServer2serverShareEnabled')
++			->willReturn(true);
++		$this->mockHostUser();
++		$this->mockExistingShare(3);
++		$share = $this->mockCloudShare();
++		$this->mockRemoteFailure($share, 503);
++
++		$this->sharingMapper->expects(self::never())
++			->method('deleteShare');
++		$this->sharingMapper->expects(self::never())
++			->method('shareWithToken');
++
++		$this->federationSharingService->shareWith(
++			$shareable,
++			'principals/remote-users/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl',
++			3, // Read-only
++		);
++	}
++
++	public function testShareWithDoesNotTouchSharesOfNonCalendarShareable(): void {
++		$shareable = $this->createMock(IShareable::class);
++		$shareable->method('getOwner')
++			->willReturn('principals/users/host1');
++		$shareable->method('getResourceId')
++			->willReturn(10);
++		$this->config->method('isOutgoingServer2serverShareEnabled')
++			->willReturn(false);
++		$this->mockHostUser();
++
++		$this->sharingMapper->expects(self::never())
++			->method('getSharesByPrincipalsAndResource');
++		$this->sharingMapper->expects(self::never())
++			->method('deleteShare');
++		$this->sharingMapper->expects(self::never())
++			->method('shareWithToken');
++
++		$this->federationSharingService->shareWith(
++			$shareable,
++			'principals/remote-users/cmVtb3RlMUBuZXh0Y2xvdWQucmVtb3Rl',
++			3, // Read-only
++		);
++	}
+ }
+diff --git a/apps/dav/tests/unit/CalDAV/Federation/RemoteUserCalendarHomeTest.php b/apps/dav/tests/unit/CalDAV/Federation/RemoteUserCalendarHomeTest.php
+index 7a6635873b54c..4704f8ef473ca 100644
+--- a/apps/dav/tests/unit/CalDAV/Federation/RemoteUserCalendarHomeTest.php
++++ b/apps/dav/tests/unit/CalDAV/Federation/RemoteUserCalendarHomeTest.php
+@@ -13,10 +13,13 @@
+ use OCA\DAV\CalDAV\Federation\RemoteUserCalendarHome;
+ use OCP\IConfig;
+ use OCP\IL10N;
++use PHPUnit\Framework\Attributes\DataProvider;
+ use PHPUnit\Framework\MockObject\MockObject;
+ use Psr\Log\LoggerInterface;
+ use Sabre\CalDAV\Backend\BackendInterface;
++use Sabre\DAV\Exception\MethodNotAllowed;
+ use Sabre\DAV\Exception\NotFound;
++use Sabre\DAV\MkCol;
+ use Test\TestCase;
+ 
+ class RemoteUserCalendarHomeTest extends TestCase {
+@@ -118,4 +121,22 @@ public function testGetChildren(): void {
+ 		$this->assertEquals(11, $actual[1]->getResourceId());
+ 		$this->assertEquals('cal2', $actual[1]->getName());
+ 	}
++
++	public static function provideCreateExtendedCollectionData(): array {
++		return [
++			'calendar' => [['{DAV:}collection', '{urn:ietf:params:xml:ns:caldav}calendar']],
++			'subscription' => [['{DAV:}collection', '{http://calendarserver.org/ns/}subscribed']],
++		];
++	}
++
++	#[DataProvider(methodName: 'provideCreateExtendedCollectionData')]
++	public function testCreateExtendedCollection(array $resourceType): void {
++		$mkCol = new MkCol($resourceType, []);
++
++		$this->calDavBackend->expects(self::never())
++			->method('createCalendar');
++		$this->expectException(MethodNotAllowed::class);
++
++		$this->remoteUserCalendarHome->createExtendedCollection('cal3', $mkCol);
++	}
+ }
+diff --git a/apps/dav/tests/unit/CalDAV/PublicCalendarRootTest.php b/apps/dav/tests/unit/CalDAV/PublicCalendarRootTest.php
+index 256ddd194b969..0bb657a9154ec 100644
+--- a/apps/dav/tests/unit/CalDAV/PublicCalendarRootTest.php
++++ b/apps/dav/tests/unit/CalDAV/PublicCalendarRootTest.php
+@@ -126,6 +126,16 @@ public function testGetName(): void {
+ 		$this->assertEquals('public-calendars', $name);
+ 	}
+ 
++	public function testGetACL(): void {
++		$this->assertSame([
++			[
++				'privilege' => '{DAV:}read',
++				'principal' => '{DAV:}all',
++				'protected' => true,
++			],
++		], $this->publicCalendarRoot->getACL());
++	}
++
+ 	public function testGetChild(): void {
+ 		$calendar = $this->createPublicCalendar();
+ 
+diff --git a/apps/dav/tests/unit/Connector/Sabre/DavAclPluginPublicPrincipalTest.php b/apps/dav/tests/unit/Connector/Sabre/DavAclPluginPublicPrincipalTest.php
+new file mode 100644
+index 0000000000000..2b9b15d60e37d
+--- /dev/null
++++ b/apps/dav/tests/unit/Connector/Sabre/DavAclPluginPublicPrincipalTest.php
+@@ -0,0 +1,106 @@
++<?php
++
++declare(strict_types=1);
++
++/**
++ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
++ * SPDX-License-Identifier: AGPL-3.0-or-later
++ */
++
++namespace OCA\DAV\Tests\unit\Connector\Sabre;
++
++use OCA\DAV\Connector\Sabre\DavAclPlugin;
++use PHPUnit\Framework\Attributes\DataProvider;
++use Sabre\DAV\Auth\Plugin as AuthPlugin;
++use Sabre\DAV\Exception\NotFound;
++use Sabre\DAV\INode;
++use Sabre\DAV\Server;
++use Sabre\DAV\SimpleCollection;
++use Sabre\DAVACL\IACL;
++use Sabre\DAVACL\IPrincipalCollection;
++use Test\TestCase;
++
++class DavAclPluginPublicPrincipalTest extends TestCase {
++	private const PUBLIC = 'principals/system/public';
++	private const ALICE = 'principals/users/alice';
++
++	private function aclNode(string $name, array $acl): INode {
++		$node = $this->createMock(IACL::class);
++		$node->method('getName')->willReturn($name);
++		$node->method('getOwner')->willReturn(self::ALICE);
++		$node->method('getACL')->willReturn($acl);
++		$node->method('getSupportedPrivilegeSet')->willReturn(null);
++		return $node;
++	}
++
++	private function plugin(bool $restrict, ?string $principal): DavAclPlugin {
++		$principals = $this->createMock(IPrincipalCollection::class);
++		$principals->method('getName')->willReturn('principals');
++		$principals->method('searchPrincipals')->willReturn(['alice']);
++		$principals->method('getChild')->willReturn($this->aclNode('alice', [
++			['privilege' => '{DAV:}read', 'principal' => '{DAV:}authenticated', 'protected' => true],
++		]));
++
++		$root = new SimpleCollection('', [
++			$this->aclNode('authenticated', [
++				['privilege' => '{DAV:}read', 'principal' => '{DAV:}authenticated', 'protected' => true],
++			]),
++			$this->aclNode('published', [
++				['privilege' => '{DAV:}read', 'principal' => '{DAV:}authenticated', 'protected' => true],
++				['privilege' => '{DAV:}read', 'principal' => self::PUBLIC, 'protected' => true],
++			]),
++			new SimpleCollection('files'),
++			$principals,
++		]);
++		$server = new Server($root);
++
++		$auth = $this->createMock(AuthPlugin::class);
++		$auth->method('getPluginName')->willReturn('auth');
++		$auth->method('getCurrentPrincipal')->willReturn($principal);
++		$server->addPlugin($auth);
++
++		$plugin = new DavAclPlugin($restrict);
++		$plugin->principalCollectionSet = ['principals'];
++		$server->addPlugin($plugin);
++		return $plugin;
++	}
++
++	public function testRestrictedPublicPrincipalOnlyGetsPrivilegesGrantedByName(): void {
++		$plugin = $this->plugin(true, self::PUBLIC);
++
++		$this->assertSame(
++			[['privilege' => '{DAV:}read', 'principal' => self::PUBLIC, 'protected' => true]],
++			$plugin->getAcl('published'),
++		);
++		$this->assertTrue($plugin->checkPrivileges('published', '{DAV:}read', DavAclPlugin::R_PARENT, false));
++		$this->assertFalse($plugin->checkPrivileges('authenticated', '{DAV:}read', DavAclPlugin::R_PARENT, false));
++		$this->assertFalse($plugin->checkPrivileges('files', '{DAV:}read', DavAclPlugin::R_PARENT, false));
++		$this->assertFalse($plugin->checkPrivileges('files', '{DAV:}bind', DavAclPlugin::R_PARENT, false));
++	}
++
++	public static function dataNotRestricted(): array {
++		return [
++			'restriction disabled, public principal' => [false, self::PUBLIC],
++			'restriction enabled, user principal' => [true, self::ALICE],
++		];
++	}
++
++	#[DataProvider('dataNotRestricted')]
++	public function testAuthenticatedPrivilegesApplyWhenNotRestricted(bool $restrict, string $principal): void {
++		$plugin = $this->plugin($restrict, $principal);
++
++		$this->assertCount(2, $plugin->getAcl('published'));
++		$this->assertTrue($plugin->checkPrivileges('authenticated', '{DAV:}read', DavAclPlugin::R_PARENT, false));
++		$this->assertTrue($plugin->checkPrivileges('files', '{DAV:}bind', DavAclPlugin::R_PARENT, false));
++	}
++
++	public function testPrincipalSearchIsEmptyForRestrictedPublicPrincipal(): void {
++		$this->assertSame([], $this->plugin(true, self::PUBLIC)->principalSearch(['{DAV:}displayname' => 'a'], ['{DAV:}displayname']));
++		$this->assertNotEmpty($this->plugin(true, self::ALICE)->principalSearch(['{DAV:}displayname' => 'a'], ['{DAV:}displayname']));
++	}
++
++	public function testRefusedNodeWithoutAclIsReportedAsNotFound(): void {
++		$this->expectException(NotFound::class);
++		$this->plugin(true, self::PUBLIC)->checkPrivileges('files', '{DAV:}bind');
++	}
++}
+diff --git a/apps/dav/tests/unit/DAV/PublicAuthTest.php b/apps/dav/tests/unit/DAV/PublicAuthTest.php
+new file mode 100644
+index 0000000000000..a7b27b76c96d8
+--- /dev/null
++++ b/apps/dav/tests/unit/DAV/PublicAuthTest.php
+@@ -0,0 +1,69 @@
++<?php
++
++declare(strict_types=1);
++
++/**
++ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
++ * SPDX-License-Identifier: AGPL-3.0-or-later
++ */
++
++namespace OCA\DAV\Tests\unit\DAV;
++
++use OCA\DAV\DAV\PublicAuth;
++use PHPUnit\Framework\Attributes\DataProvider;
++use Sabre\HTTP\RequestInterface;
++use Sabre\HTTP\ResponseInterface;
++use Test\TestCase;
++
++class PublicAuthTest extends TestCase {
++	private PublicAuth $auth;
++
++	protected function setUp(): void {
++		parent::setUp();
++		\OC_User::setIncognitoMode(false);
++		$this->auth = new PublicAuth();
++	}
++
++	protected function tearDown(): void {
++		\OC_User::setIncognitoMode(false);
++		parent::tearDown();
++	}
++
++	private function check(string $path): array {
++		$request = $this->createMock(RequestInterface::class);
++		$request->method('getPath')->willReturn($path);
++		return $this->auth->check($request, $this->createMock(ResponseInterface::class));
++	}
++
++	public static function dataPublicPaths(): array {
++		return [
++			['public-calendars'],
++			['public-calendars/token'],
++			['public-calendars/token/event.ics'],
++			['principals/system/public'],
++		];
++	}
++
++	#[DataProvider('dataPublicPaths')]
++	public function testPublicPathIsAnonymous(string $path): void {
++		$this->assertSame([true, 'principals/system/public'], $this->check($path));
++		$this->assertTrue(\OC_User::isIncognitoMode());
++	}
++
++	public static function dataNonPublicPaths(): array {
++		return [
++			['principals/system/publicX'],
++			['public-calendarsX/token'],
++			['principals/system'],
++			['calendars/alice/personal'],
++			['files/alice/public-calendars'],
++			[''],
++		];
++	}
++
++	#[DataProvider('dataNonPublicPaths')]
++	public function testOtherPathsAreNotPublic(string $path): void {
++		$this->assertFalse($this->check($path)[0]);
++		$this->assertFalse(\OC_User::isIncognitoMode());
++	}
++}
+diff --git a/apps/dav/tests/unit/RootCollectionTest.php b/apps/dav/tests/unit/RootCollectionTest.php
+new file mode 100644
+index 0000000000000..0983125ad355d
+--- /dev/null
++++ b/apps/dav/tests/unit/RootCollectionTest.php
+@@ -0,0 +1,63 @@
++<?php
++
++declare(strict_types=1);
++
++/**
++ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
++ * SPDX-License-Identifier: AGPL-3.0-or-later
++ */
++
++namespace OCA\DAV\Tests\unit;
++
++use OCA\DAV\RootCollection;
++use OCP\IConfig;
++use OCP\Server;
++use Sabre\DAV\Exception\MethodNotAllowed;
++use Sabre\DAVACL\AbstractPrincipalCollection;
++use Test\TestCase;
++
++#[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
++class RootCollectionTest extends TestCase {
++
++	private function createRootCollection(bool $debug): RootCollection {
++		$realConfig = Server::get(IConfig::class);
++		$config = $this->createMock(IConfig::class);
++		$config->method('getSystemValue')
++			->willReturnCallback(static fn (string $key, mixed $default = '') => $key === 'debug'
++				? $debug
++				: $realConfig->getSystemValue($key, $default));
++		$this->overwriteService(IConfig::class, $config);
++
++		return new RootCollection();
++	}
++
++	private function getPrincipalCollection(RootCollection $root, string $name): AbstractPrincipalCollection {
++		$collection = $root->getChild('principals')->getChild($name);
++		$this->assertInstanceOf(AbstractPrincipalCollection::class, $collection);
++		return $collection;
++	}
++
++	public static function dataPrincipalCollectionsWithDisabledListing(): array {
++		return [
++			['users'],
++			['groups'],
++			['system'],
++			['remote-users'],
++		];
++	}
++
++	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataPrincipalCollectionsWithDisabledListing')]
++	public function testPrincipalListingDisabled(string $name): void {
++		$collection = $this->getPrincipalCollection($this->createRootCollection(false), $name);
++
++		$this->expectException(MethodNotAllowed::class);
++		$collection->getChildren();
++	}
++
++	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataPrincipalCollectionsWithDisabledListing')]
++	public function testPrincipalListingAllowedInDebugMode(string $name): void {
++		$collection = $this->getPrincipalCollection($this->createRootCollection(true), $name);
++
++		$this->assertFalse($collection->disableListing);
++	}
++}

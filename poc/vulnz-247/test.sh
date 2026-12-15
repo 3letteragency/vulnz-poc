@@ -6,7 +6,7 @@ VULN_URL="${VULN_URL:-http://127.0.0.1:18083}"
 FIXED_URL="${FIXED_URL:-http://127.0.0.1:18084}"
 
 compose() { $COMPOSE_CMD "$@"; }
-occ() { compose exec -T -u www-data "$1" php occ "${@:2}"; }
+occ() { svc=$1; shift; compose exec -T -u www-data "$svc" php occ "$@"; }
 db() { compose exec -T "$1" php -r "$2"; }
 
 wait_up() {
