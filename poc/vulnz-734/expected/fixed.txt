@@ -1,0 +1,29 @@
+# vulnz-734 / CVE-2026-88965 (feed batch CVE-2026-111006) -- captured 2026-12-15T15:15:58Z
+# grafana/grafana stock images on a docker-compose internal network.
+# verify.sh repeats these steps on every run; the evidence_digest in
+# poc.json/result.json covers the timestamp-free observations only.
+
+[fixed] grafana 13.0.15 users.verify_email_enabled=false
+[fixed] scenario A: unverified signup for an invited address
+  GET  /api/health -> 200 version=13.0.15 database=ok
+  POST /api/orgs name=victimorg -> 200 orgId=2
+  POST /api/org/invites victim@example.test role=Editor -> 200 {"message": "Created invite for victim@example.test"}
+  GET  /api/org/invites (admin, org 2) -> 200 pending=1
+  POST /api/user/signup/step2 email=victim@example.test -> 200 {"code": "redirect-to-landing-page", "message": "User sign up completed successfully"}
+  GET  /api/user/orgs (attacker) -> 200 role_in_org_2=None orgs=[{"orgId": 1, "role": "Viewer"}]
+  GET  /api/org/invites (admin, org 2) -> 200 pending=1
+  POST /api/user/signup/step2 email=' victim@example.test ' -> 401 {"message": "User with same email address already exists"}
+  GET  /api/user (shadow) -> 401
+
+[fixed-verify] grafana 13.0.15 users.verify_email_enabled=true
+[fixed-verify] scenario B: revoked invitation code used as e-mail verification code
+  POST /api/orgs name=victimorg -> 200 orgId=2
+  POST /api/org/invites victim2@example.test role=Admin -> 200 {"message": "Created invite for victim2@example.test"}
+  GET  /api/org/invites -> 200 pending=1 invite_code_len=30
+  PATCH /api/org/invites/<code>/revoke         -> 200 {"message": "Invite revoked"}
+  GET  /api/org/invites -> 200 pending=0 (invitation revoked)
+  POST /api/user/signup/step2 email=victim2@example.test code=<revoked> -> 404 {"message": "Invalid email verification code"}
+  GET  /api/user (verifier) -> 401
+  POST /api/org/invites legit@example.test role=Viewer -> 200 {"message": "Created invite for legit@example.test"}
+  POST /api/user/invite/complete email=legit@example.test -> 200 {"id": 2, "message": "User created and logged in"}
+  GET  /api/user/orgs (legit) -> 200 role_in_org_2=Viewer

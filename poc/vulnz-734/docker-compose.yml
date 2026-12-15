@@ -1,0 +1,108 @@
+name: vulnz-734
+
+# CVE-2026-111006 (grafana/grafana): unverified signup inherits pending
+# invitations.  Four stock, digest-pinned Grafana servers on one internal
+# network (no default route, no egress, no published ports):
+#
+#   vuln / fixed              users.verify_email_enabled=false (upstream default)
+#   vuln-verify / fixed-verify users.verify_email_enabled=true
+#
+# Each server keeps its SQLite database on a tmpfs mount, so every run starts
+# from an empty instance and nothing is written to the host.
+
+x-grafana: &grafana
+  restart: "no"
+  read_only: true
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  tmpfs:
+    - /var/lib/grafana:size=256m
+    - /tmp:size=64m
+  mem_limit: 768m
+  cpus: 1.0
+  pids_limit: 1024
+  networks:
+    - poc734
+  environment: &grafana-env
+    GF_USERS_ALLOW_SIGN_UP: "true"
+    GF_SECURITY_ADMIN_PASSWORD: "admin"
+    GF_ANALYTICS_REPORTING_ENABLED: "false"
+    GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    GF_LOG_LEVEL: "warn"
+  healthcheck:
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+    interval: 3s
+    timeout: 3s
+    retries: 60
+    start_period: 5s
+
+services:
+  vuln:
+    <<: *grafana
+    image: grafana/grafana:13.0.14@sha256:5b9445edbd1a35e7a09a4c5688e03f2138d3f8a1b1b70619707d35dc4388a1bb
+    container_name: vulnz-734-vuln
+    environment:
+      <<: *grafana-env
+      GF_USERS_VERIFY_EMAIL_ENABLED: "false"
+
+  fixed:
+    <<: *grafana
+    image: grafana/grafana:13.0.15@sha256:29019833a04e907bfcf9f1e02a5f17aaed87398718a8612529a9b80c4980e00c
+    container_name: vulnz-734-fixed
+    environment:
+      <<: *grafana-env
+      GF_USERS_VERIFY_EMAIL_ENABLED: "false"
+
+  vuln-verify:
+    <<: *grafana
+    image: grafana/grafana:13.0.14@sha256:5b9445edbd1a35e7a09a4c5688e03f2138d3f8a1b1b70619707d35dc4388a1bb
+    container_name: vulnz-734-vuln-verify
+    environment:
+      <<: *grafana-env
+      GF_USERS_VERIFY_EMAIL_ENABLED: "true"
+
+  fixed-verify:
+    <<: *grafana
+    image: grafana/grafana:13.0.15@sha256:29019833a04e907bfcf9f1e02a5f17aaed87398718a8612529a9b80c4980e00c
+    container_name: vulnz-734-fixed-verify
+    environment:
+      <<: *grafana-env
+      GF_USERS_VERIFY_EMAIL_ENABLED: "true"
+
+  # HTTP probe.  poc.py is streamed over stdin by verify.sh (no bind mount,
+  # nothing to install) and talks only to the four servers above.
+  harness:
+    image: python:3.12-alpine@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7
+    container_name: vulnz-734-harness
+    restart: "no"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:size=16m
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 128
+    networks:
+      - poc734
+    entrypoint: ["python3", "-u", "-"]
+    stdin_open: true
+    depends_on:
+      vuln:
+        condition: service_healthy
+      fixed:
+        condition: service_healthy
+      vuln-verify:
+        condition: service_healthy
+      fixed-verify:
+        condition: service_healthy
+
+networks:
+  poc734:
+    internal: true
