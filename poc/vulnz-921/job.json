@@ -1,0 +1,97 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-921",
+  "signal_id": 921,
+  "signal_uid": "multibranch:metabase/metabase:2026-12-08",
+  "tier": "LIVE_STEALTH_HIGH_IMPACT",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 3,
+  "agent": "poc-agent-1",
+  "lease_until": "2026-12-15T19:01:29Z",
+  "updated_at": "2026-12-15T15:06:22Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-15T14:15:00Z",
+      "result": "ok",
+      "notes": "pinned metabase/metabase v0.65.8 (b59d8150e058) and v0.65.9 (3c8934085aa) by digest; primary fix 596757887e1816a5ec66f327b063a5e62214fff2, v65 backport 1b3dfb18e6dfac037408ad6a45478288d4cd09a2; regression test send-test-pulse-requires-dashboard-read-access-test"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-15T14:23:00Z",
+      "result": "ok",
+      "notes": "python:3.12-alpine harness image; docker-compose internal:true network, no published ports or host mounts; fresh tmpfs H2 database per run"
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-15T14:26:00Z",
+      "result": "ok",
+      "notes": "v0.65.8: attacker GET dashboard=403, GET control card=200, POST /api/pulse/test=200; SMTP mail delivered to attacker with dashboard title NIGHTJAR-CONFIDENTIAL-MARKER-7c1d and text-card secret ACQUISITION-TARGET-NIGHTJAR-9f42"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-15T14:43:00Z",
+      "result": "ok",
+      "notes": "v0.65.9: same request=403 'You don't have permissions to do that.'; no mail; controls dashboard=403, card=200"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T14:48:00Z",
+      "result": "ok",
+      "notes": "README.md, analysis.md, poc.json schema 1.1, fix-pulse-test-auth.patch (v65 backport), expected/vulnerable.log and expected/fixed.log; stale undo-chain artifacts removed"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T14:52:26Z",
+      "result": "ok",
+      "notes": "verify.sh --json rc=0, 14/14 checks, evidence_digest=sha256:c85f45ed48fec16f629862a49ae3bd3a2570e47bcbbdbae4527d2ef9c75b7fc7; frozen digest and negative control pass; in-place run at 14:47:13Z and clean-copy run in /tmp/opencode/v921-clean at 14:52:26Z both exit 0 with the same digest"
+    },
+    {
+      "step": "failed",
+      "at": "2026-12-15T14:54:03Z",
+      "result": "fail",
+      "notes": "developer harness: opencode failed: herder terminal t2s exited 1 ({\"type\":\"step_start\",\"timestamp\":1797344006384,\"sessionID\":\"ses_uuBaLAQs5pxXyVRx7DlWuQPd75\",\"part\":{\"id\":\"prt_27a0d10f0001i6dBWZBXm6aFFb\",\"sessionID\":\"ses_uuBaLAQs5pxXyVRx7DlWuQPd75\",\"messageID\":\"msg_27a0d0c10001mTRvCZ7HFKzRNO\",\"type\":\"step-start\",\"snapshot\":\"d0acde966e4b626cc66d67aff9d7b32a3ea718c1\"}} {\"type\":\"tool_use\",\"timestamp\":1797344007141,\"sessionID\":\"ses_uuBaLAQs5pxXyVRx7DlWuQPd75\",\"part\"...)"
+    },
+    {
+      "step": "source",
+      "at": "2026-12-15T14:56:04Z",
+      "result": "ok",
+      "notes": "claimed"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T14:59:58Z",
+      "result": "ok",
+      "notes": "resume attempt 3: re-ran ./verify.sh --json in a clean copy (/tmp/opencode/v921-recheck, result.json removed); exit 0, 14/14 checks, evidence_digest sha256:c85f45ed48fec16f629862a49ae3bd3a2570e47bcbbdbae4527d2ef9c75b7fc7, normalized result identical to the shipped result.json"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T15:01:29Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T15:04:59Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=4d1748309604 evidence_digest=sha256:c85f45ed48fec16f629862a49ae3bd3a2570e47bcbbdbae4527d2ef9c75b7fc7 (shipped result.json preserved)"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-15T15:06:22Z",
+      "result": "ok",
+      "notes": "review approved; ready for publisher"
+    }
+  ],
+  "artifacts": {
+    "evidence_digest": "sha256:c85f45ed48fec16f629862a49ae3bd3a2570e47bcbbdbae4527d2ef9c75b7fc7",
+    "logs": [
+      "expected/vulnerable.log",
+      "expected/fixed.log"
+    ],
+    "package": "poc/vulnz-921",
+    "result": "result.json",
+    "verify": "verify.sh"
+  }
+}

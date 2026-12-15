@@ -1,0 +1,110 @@
+{
+  "checks": [
+    {
+      "name": "vulnerable harness exits 0",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable server reports v0.65.8",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable: no read access to the dashboard (control)",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable: readable card (control)",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable: POST /api/pulse/test returns 200",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable: email carries the dashboard title",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable: email carries the dashboard text card",
+      "status": "pass"
+    },
+    {
+      "name": "fixed harness exits 0",
+      "status": "pass"
+    },
+    {
+      "name": "fixed server reports v0.65.9",
+      "status": "pass"
+    },
+    {
+      "name": "fixed: POST /api/pulse/test returns 403",
+      "status": "pass"
+    },
+    {
+      "name": "fixed: no dashboard content in any email",
+      "status": "pass"
+    },
+    {
+      "name": "fixed: dashboard stays unreadable (control)",
+      "status": "pass"
+    },
+    {
+      "name": "negative control: a leaking fixed observation is rejected",
+      "status": "pass"
+    },
+    {
+      "expected": "sha256:c85f45ed48fec16f629862a49ae3bd3a2570e47bcbbdbae4527d2ef9c75b7fc7",
+      "name": "evidence digest matches the frozen baseline",
+      "observed": "sha256:c85f45ed48fec16f629862a49ae3bd3a2570e47bcbbdbae4527d2ef9c75b7fc7",
+      "status": "pass"
+    }
+  ],
+  "evidence_digest": "sha256:c85f45ed48fec16f629862a49ae3bd3a2570e47bcbbdbae4527d2ef9c75b7fc7",
+  "fixed": {
+    "attacker_get_card": 200,
+    "attacker_get_dashboard": 403,
+    "email_has_dashboard_title": false,
+    "email_has_text_card_secret": false,
+    "email_sent": false,
+    "image": "metabase/metabase:v0.65.9",
+    "ok": true,
+    "pulse_test": 403,
+    "pulse_test_body": "You don't have permissions to do that.",
+    "rc": 0,
+    "server_version": {
+      "date": "2026-12-08",
+      "hash": "3c89340",
+      "tag": "v0.65.9"
+    },
+    "target_version": "0.65.9"
+  },
+  "pass": true,
+  "poc_id": "vulnz-921",
+  "signal_id": 921,
+  "verified_at": "2026-12-15T14:47:13Z",
+  "verifier": "verify.sh",
+  "vulnerable": {
+    "attacker_get_card": 200,
+    "attacker_get_dashboard": 403,
+    "email_dashboard_title_context": "CONFIDENTIAL NIGHTJAR-CONFIDENTIAL-MARKER-7c1d <!doctype html> <html> <head> </head> <head> <meta name=\"viewport\" c",
+    "email_has_dashboard_title": true,
+    "email_has_text_card_secret": true,
+    "email_recipient": "<attacker@example.com>",
+    "email_sent": true,
+    "email_subject": "CONFIDENTIAL NIGHTJAR-CONFIDENTIAL-MARKER-7c1d",
+    "email_text_card_context": "</table> <hr> <div><p>ACQUISITION-TARGET-NIGHTJAR-9f42 \u2014 do not share outside the board</p> </div> <hr>",
+    "image": "metabase/metabase:v0.65.8",
+    "ok": true,
+    "pulse_test": 200,
+    "pulse_test_body": {
+      "ok": true
+    },
+    "rc": 0,
+    "server_version": {
+      "date": "2026-12-01",
+      "hash": "b59d815",
+      "tag": "v0.65.8"
+    },
+    "target_version": "0.65.8"
+  }
+}

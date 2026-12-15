@@ -1,0 +1,129 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-921",
+  "name": "Metabase dashboard-subscription test-send authorization bypass",
+  "signal_id": 921,
+  "signal_uid": "multibranch:metabase/metabase:2026-12-08",
+  "signal_url": "https://vulnz.watch/v/921",
+  "signal_kind": "MULTI_BRANCH",
+  "signal_primary_cve": null,
+  "origin_signal_id": 921,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "stealth",
+    "reason": "MULTI_BRANCH security diff for metabase/metabase v0.65.9/v0.64.11/v0.58.45; diff-analyst SECURITY_CONFIRMED auth_bypass. The PoC targets the missing dashboard read check in POST /api/pulse/test."
+  },
+  "revision": 1,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": null,
+  "cves": [],
+  "product": {
+    "vendor": "Metabase",
+    "name": "Metabase (OSS)",
+    "vulnerable": [
+      "0.65.8"
+    ],
+    "fixed": [
+      "0.65.9",
+      "0.64.11",
+      "0.58.45"
+    ],
+    "notes": "Exercised: 0.65.8 (vulnerable) and 0.65.9 (fixed) official images. The same fix was backported to 0.64.11 and 0.58.45; those branches are listed from the upstream backport commits but are not part of the automated pair."
+  },
+  "bug_class": "authorization-bypass (missing dashboard read check; CWE-862)",
+  "impact": {
+    "type": "authenticated low-privileged user can send a subscription test e-mail for a private dashboard they cannot read; the e-mail renders the private dashboard title and text-card content to an attacker-controlled address",
+    "auth": "authenticated; default All Users subscription permission plus read access to one control card used to satisfy the endpoint's per-card check",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "v0.65.8, fresh instance, regular user: GET /api/dashboard/<private>=403, GET /api/card/<control>=200, POST /api/pulse/test with private dashboard_id=200; SMTP mail delivered to attacker and contains the private dashboard title (CONFIDENTIAL NIGHTJAR-CONFIDENTIAL-MARKER-7c1d) and text-card secret (ACQUISITION-TARGET-NIGHTJAR-9f42)",
+    "fixed": "v0.65.9, same fixtures and request: POST /api/pulse/test=403 'You don't have permissions to do that.'; no SMTP mail; controls remain dashboard=403, card=200",
+    "sanitizer": null,
+    "checked_at": "2026-12-15T14:47:13Z",
+    "verifier": "verify.sh",
+    "attestation": "Developer-run attestation. ./verify.sh --json exited 0 with 14/14 checks; normalized observations and evidence_digest are frozen in verify.sh. evidence_digest=sha256:c85f45ed48fec16f629862a49ae3bd3a2570e47bcbbdbae4527d2ef9c75b7fc7. Shipped result.json sha256=2a7e383fb7069701afefab823179f6fcdd923e7c682a0a969ccfbfbef5a0bac7. Two independent clean-copy runs (14:52:26Z and 14:59:58Z) reproduced the same evidence_digest and an identical normalized result with only verified_at differing.",
+    "result_sha256": "2a7e383fb7069701afefab823179f6fcdd923e7c682a0a969ccfbfbef5a0bac7",
+    "evidence_digest": "sha256:c85f45ed48fec16f629862a49ae3bd3a2570e47bcbbdbae4527d2ef9c75b7fc7",
+    "independent_runs": [
+      {
+        "by": "developer",
+        "kind": "in-place run in the package",
+        "at": "2026-12-15T14:47:13Z",
+        "result": "exit 0, 14/14 checks, evidence_digest sha256:c85f45ed48fec16f629862a49ae3bd3a2570e47bcbbdbae4527d2ef9c75b7fc7, result.json sha256 2a7e383fb7069701afefab823179f6fcdd923e7c682a0a969ccfbfbef5a0bac7"
+      },
+      {
+        "by": "developer",
+        "kind": "clean-copy run in /tmp/opencode/v921-clean (result.json removed first)",
+        "at": "2026-12-15T14:52:26Z",
+        "result": "exit 0, 14/14 checks, same evidence_digest sha256:c85f45ed48fec16f629862a49ae3bd3a2570e47bcbbdbae4527d2ef9c75b7fc7, result.json sha256 d2d776bebaaf054e49290d77788e6edd368176b98611cf6396c90693419fbd8e"
+      },
+      {
+        "by": "developer",
+        "kind": "clean-copy recheck in /tmp/opencode/v921-recheck (result.json removed first)",
+        "at": "2026-12-15T14:59:58Z",
+        "result": "exit 0, 14/14 checks, same evidence_digest sha256:c85f45ed48fec16f629862a49ae3bd3a2570e47bcbbdbae4527d2ef9c75b7fc7, result.json sha256 23d1b99ccf2f95d2f9ef360b74e338e9492045b5d1b76ce63ed42f5451f99938 (differs only in verified_at)"
+      }
+    ]
+  },
+  "artifact": {
+    "path": "poc/vulnz-921",
+    "build": "docker build -t vulnz-921-harness:local .; verify.sh then uses docker compose with METABASE_IMAGE pinned to each release",
+    "run": "./verify.sh --json",
+    "source_commit": "b59d8150e05887a72ba890f547d0086c54ac704d (v0.65.8 tag); 3c8934085aa07fd8a201ec56530d302973c4ccb8 (v0.65.9 tag)",
+    "image": "metabase/metabase:v0.65.8 (vulnerable), metabase/metabase:v0.65.9 (fixed)",
+    "image_digest": "sha256:6ae46d8f7719fd38098cdd79183ded16efe364a74b877dbccad4557396cb32a4 (v0.65.8), sha256:9415620be2ef5d586fb0e3f09ed4c1253ed8ee72e264afd1a97aa606a0a7fd9c (v0.65.9)",
+    "result": "result.json"
+  },
+  "provenance": {
+    "source": "https://github.com/metabase/metabase/compare/v0.65.8...v0.65.9",
+    "fix_commit": "1b3dfb18e6dfac037408ad6a45478288d4cd09a2",
+    "fix_commits": [
+      "596757887e1816a5ec66f327b063a5e62214fff2",
+      "1b3dfb18e6dfac037408ad6a45478288d4cd09a2",
+      "3672352cd9d",
+      "153fdc51e13"
+    ],
+    "fixed_commit": "3c8934085aa07fd8a201ec56530d302973c4ccb8",
+    "retrieved_at": "2026-12-15T14:47:13Z",
+    "license": "AGPL-3.0",
+    "cve_record": null
+  },
+  "safety": {
+    "network": "target-only",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "Docker Compose network is internal:true; no published host ports, no host bind mounts, no privileged mode, no secrets. Metabase runs with cap_drop ALL, no-new-privileges, pids/memory/cpu limits, and a fresh tmpfs H2 database per run. The harness is read-only, runs as uid 65534, and keeps captured SMTP mail in memory. Credentials are throwaway fixtures."
+  },
+  "public_alternatives": [
+    {
+      "url": "https://github.com/metabase/metabase/commit/596757887e1816a5ec66f327b063a5e62214fff2",
+      "verdict": "upstream-fix",
+      "license": "AGPL-3.0",
+      "commit": "596757887e1816a5ec66f327b063a5e62214fff2",
+      "checked_at": "2026-12-15T14:47:13Z",
+      "notes": "Upstream fix 'Refine subscription unsubscribe behavior (#88864)' adds the dashboard read check and dissoc :id in POST /api/pulse/test, plus JWT-based unsubscribe undo."
+    },
+    {
+      "url": "https://github.com/metabase/metabase/commit/1b3dfb18e6dfac037408ad6a45478288d4cd09a2",
+      "verdict": "upstream-fix-backport",
+      "license": "AGPL-3.0",
+      "commit": "1b3dfb18e6dfac037408ad6a45478288d4cd09a2",
+      "checked_at": "2026-12-15T14:47:13Z",
+      "notes": "v65 backport present in v0.65.9; the relevant backend diff is shipped as fix-pulse-test-auth.patch."
+    },
+    {
+      "url": "https://github.com/metabase/metabase/blob/v0.65.9/test/metabase/pulse/api/pulse_test.clj",
+      "verdict": "upstream-regression-test",
+      "license": "AGPL-3.0",
+      "commit": "1b3dfb18e6dfac037408ad6a45478288d4cd09a2",
+      "checked_at": "2026-12-15T14:47:13Z",
+      "notes": "send-test-pulse-requires-dashboard-read-access-test and the updated send-test-pulse-to-non-user-test assert the 403 and the absence of the unsubscribe link. No standalone public exploit was found."
+    }
+  ],
+  "brand": "vulnz.watch",
+  "x_post": "Metabase 0.65.8: a logged-in user can POST /api/pulse/test for a private dashboard; the test e-mail renders its title and text-card content. Fixed in 0.65.9 via a dashboard read-check. Internal-network container PoC."
+}
