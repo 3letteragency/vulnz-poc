@@ -1,0 +1,165 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-5662",
+  "signal_id": 5662,
+  "signal_uid": "multibranch:nats-io/nats-server:2026-12-15",
+  "tier": "LIVE_STEALTH_HIGH_IMPACT",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 3,
+  "agent": "poc-agent-1",
+  "lease_until": "2026-12-15T21:33:45Z",
+  "updated_at": "2026-12-15T17:36:36Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-15T16:52:03Z",
+      "result": "ok",
+      "notes": "claimed"
+    },
+    {
+      "step": "source",
+      "at": "2026-12-15T17:05:53Z",
+      "result": "paused",
+      "notes": "preempted by daemon shutdown"
+    },
+    {
+      "step": "source",
+      "at": "2026-12-15T17:05:54Z",
+      "result": "ok",
+      "notes": "resumed; pinned v2.14.10 d3b938b8e7 / v2.14.11 a74c7d07bb, fix 06187b975f"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-15T17:06:30Z",
+      "result": "ok",
+      "notes": "docker build ok: golang:1.27-bookworm builder, CGO disabled, scratch runtime; tag SHAs asserted"
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-15T17:07:42Z",
+      "result": "ok",
+      "notes": "v2.14.10: forged sentinel delegated; second $SYS.REQ.USER.AUTH in $G with client JWT + cleartext password; ~2000ms hold"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-15T17:07:47Z",
+      "result": "ok",
+      "notes": "v2.14.11: rejected in ~2ms, no forged callout request; valid-sentinel control still reaches callout and lands in APP"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T17:09:20Z",
+      "result": "ok",
+      "notes": "README/analysis/poc.json/x_post/fix patch/expected logs written; poc.json validates against poc-vetting/poc.schema.json"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T17:11:22Z",
+      "result": "ok",
+      "notes": "canonical run + 3 clean container runs + clean-copy run (result.json removed) exit 0, 14/14 checks, evidence_digest sha256:d3d18683eb31f4e09d8e69c3471cec3c40212fa4bf7ac052f66bb9186826812b"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T17:12:15Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T17:12:27Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=1cb1841e1770 evidence_digest=sha256:d3d18683eb31f4e09d8e69c3471cec3c40212fa4bf7ac052f66bb9186826812b (shipped result.json preserved)"
+    },
+    {
+      "step": "source",
+      "at": "2026-12-15T17:17:03Z",
+      "result": "ok",
+      "notes": "claimed"
+    },
+    {
+      "step": "review",
+      "at": "2026-12-15T17:16:32Z",
+      "result": "fail",
+      "notes": "reviewer: changes_requested; hard gate was empty poc.json.public_alternatives; non-blocking: mutable builder tag, 'accepts' naming, event-routing overstatement"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T17:17:10Z",
+      "result": "ok",
+      "notes": "revision 2: 3 public_alternatives added; Dockerfile FROM pinned to golang:1.27-bookworm@sha256:d4287285...; name -\u003e 'delegates'; analysis/README drop the unexercised event-routing claim"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T17:17:37Z",
+      "result": "ok",
+      "notes": "revision 2 ./verify.sh exit 0, 14/14 checks, evidence_digest sha256:d3d18683eb31f4e09d8e69c3471cec3c40212fa4bf7ac052f66bb9186826812b (unchanged from revision 1)"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T17:18:21Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T17:18:26Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=4d7390fb7651 evidence_digest=sha256:d3d18683eb31f4e09d8e69c3471cec3c40212fa4bf7ac052f66bb9186826812b (shipped result.json preserved)"
+    },
+    {
+      "step": "review",
+      "at": "2026-12-15T17:21:20Z",
+      "result": "fail",
+      "notes": "reviewer: changes_requested (The reproduction itself is solid and independently corroborated: the host clean-copy ./verify.sh exited 0 with 14/14 checks and evidence_digest sha256:d3d18683eb31f4e09d8e69c3471ce...)"
+    },
+    {
+      "step": "source",
+      "at": "2026-12-15T17:32:40Z",
+      "result": "ok",
+      "notes": "claimed"
+    },
+    {
+      "step": "review",
+      "at": "2026-12-15T17:21:20Z",
+      "result": "fail",
+      "notes": "reviewer: changes_requested; blocking packaging defect: expected/*.log are ignored by repo .gitignore (**/*.log) and backfill/publish.py ignore_patterns('*.log'), so the publish copy had no expected/ directory"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T17:32:20Z",
+      "result": "ok",
+      "notes": "revision 3: renamed expected/vulnerable-server.log|fixed-server.log|verify-2026-12-15.log -\u003e *.txt; README layout lists the new names; removed duplicated review checkpoint"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T17:32:58Z",
+      "result": "ok",
+      "notes": "revision 3 ./verify.sh exit 0, 14/14 checks, evidence_digest sha256:d3d18683eb31f4e09d8e69c3471cec3c40212fa4bf7ac052f66bb9186826812b (unchanged); result.json sha256 36da0582..."
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T17:33:45Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T17:33:50Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=e1b6ea9b8778 evidence_digest=sha256:d3d18683eb31f4e09d8e69c3471cec3c40212fa4bf7ac052f66bb9186826812b (shipped result.json preserved)"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-15T17:36:36Z",
+      "result": "ok",
+      "notes": "review approved; ready for publisher"
+    }
+  ],
+  "artifacts": {
+    "builder_base": "golang:1.27-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f (pinned in Dockerfile)",
+    "evidence_digest": "sha256:d3d18683eb31f4e09d8e69c3471cec3c40212fa4bf7ac052f66bb9186826812b",
+    "image": "vulnz-5662-poc:local",
+    "result_json_sha256": "36da058218ff54f648aae37a9cd66d307f3cf4de315374c3cd778212bc106366"
+  }
+}

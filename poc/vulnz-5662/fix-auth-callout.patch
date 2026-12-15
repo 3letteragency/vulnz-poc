@@ -1,0 +1,121 @@
+commit 06187b975febc709f640318e219fc4d0ab8dbaba
+Author: Neil Twigg <neil@nats.io>
+Date: Mon Dec 7 12:34:12 2026 +0000
+Subject: Fix auth callouts with invalid sentinel
+
+
+diff --git a/server/auth.go b/server/auth.go
+index c2ce71b1..001c4da6 100644
+--- a/server/auth.go
++++ b/server/auth.go
+@@ -715,10 +715,16 @@ func (s *Server) processClientOrLeafAuthentication(c *client, opts *Options) (au
+ 		// to the auth callout service.
+ 		if juc != nil && !acc.hasExternalAuth() {
+ 			if !authorized {
+-				s.sendAccountAuthErrorEvent(c, c.acc, reason)
++				s.sendAccountAuthErrorEvent(c, acc, reason)
+ 			}
+ 			return
+ 		}
++		// In operator mode, a JWT is a sentinel for the account's auth callout.
++		// It must pass local validation before any credentials are delegated.
++		if juc != nil && !authorized {
++			s.sendAccountAuthErrorEvent(c, acc, reason)
++			return
++		}
+ 		// Check config-mode. The global account is a condition since users that
+ 		// are not found in the config are implicitly bound to the global account.
+ 		// This means those users should be implicitly delegated to auth callout
+diff --git a/server/auth_callout.go b/server/auth_callout.go
+index d8614728..c8525b7d 100644
+--- a/server/auth_callout.go
++++ b/server/auth_callout.go
+@@ -61,6 +61,11 @@ func (s *Server) processClientOrLeafCallout(c *client, opts *Options, proxyRequi
+ 		}
+ 	} else {
+ 		acc = c.acc
++		if isOperatorMode && !acc.hasExternalAuth() {
++			errStr = fmt.Sprintf("%s not mapped to an external authorization account", c.kindString())
++			s.Warnf(errStr)
++			return false, errStr
++		}
+ 	}
+ 	if acc == nil {
+ 		// FIX for https://github.com/nats-io/nats-server/issues/7841
+diff --git a/server/auth_callout_test.go b/server/auth_callout_test.go
+index 83ef5a90..c74d0afc 100644
+--- a/server/auth_callout_test.go
++++ b/server/auth_callout_test.go
+@@ -1316,6 +1316,72 @@ func createBasicAccount(t *testing.T, name string, accKp nkeys.KeyPair, addDeny
+ 	return genCredsFile(t, ujwt, seed)
+ }
+ 
++func TestAuthCalloutOperatorModeInvalidSentinelDoesNotCallout(t *testing.T) {
++	_, spub := createKey(t)
++	sysClaim := jwt.NewAccountClaims(spub)
++	sysJWT, err := sysClaim.Encode(oKp)
++	require_NoError(t, err)
++
++	akp, apub := createKey(t)
++	authUser, authCreds := createAuthServiceUser(t, akp)
++	defer removeFile(t, authCreds)
++	authClaim := jwt.NewAccountClaims(apub)
++	authClaim.EnableExternalAuthorization(authUser)
++	authJWT, err := authClaim.Encode(oKp)
++	require_NoError(t, err)
++
++	sentinel, err := nkeys.CreateUser()
++	require_NoError(t, err)
++	sentinelPub, err := sentinel.PublicKey()
++	require_NoError(t, err)
++	sentinelClaim := jwt.NewUserClaims(sentinelPub)
++	sentinelClaim.Pub.Deny.Add(">")
++	sentinelClaim.Sub.Deny.Add(">")
++	sentinelJWT, err := sentinelClaim.Encode(akp)
++	require_NoError(t, err)
++
++	conf := fmt.Sprintf(`
++		listen: 127.0.0.1:-1
++		operator: %s
++		system_account: %s
++		resolver: MEM
++		resolver_preload: {
++			%s: %s
++			%s: %s
++		}
++	`, ojwt, spub, apub, authJWT, spub, sysJWT)
++
++	var callouts atomic.Uint32
++	at := NewAuthTest(t, conf, func(_ *nats.Msg) {
++		callouts.Add(1)
++	}, nats.UserCredentials(authCreds))
++	defer at.Cleanup()
++
++	globalRequests := make(chan struct{}, 1)
++	sub, err := at.srv.gacc.subscribeInternal(AuthCalloutSubject, func(_ *subscription, _ *client, _ *Account, _, _ string, _ []byte) {
++		globalRequests <- struct{}{}
++	})
++	require_NoError(t, err)
++	defer at.srv.gacc.unsubscribeInternal(sub)
++
++	other, _ := createKey(t)
++	_, err = at.NewClient(
++		nats.UserJWT(
++			func() (string, error) { return sentinelJWT, nil },
++			func(nonce []byte) ([]byte, error) { return other.Sign(nonce) },
++		),
++		nats.UserInfo("victim", "password"),
++		nats.Token("token"),
++	)
++	require_Error(t, err)
++	require_Equal(t, callouts.Load(), uint32(0))
++	select {
++	case <-globalRequests:
++		t.Fatal("Invalid sentinel triggered an auth callout in the global account")
++	case <-time.After(250 * time.Millisecond):
++	}
++}
++
+ func createScopedUser(t *testing.T, accKp nkeys.KeyPair, sk nkeys.KeyPair) (creds string) {
+ 	t.Helper()
+ 	ukp, _ := nkeys.CreateUser()
