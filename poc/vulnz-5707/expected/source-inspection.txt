@@ -1,0 +1,148 @@
+CVE-2026-116468 (Keycloak) - fixed-version verification by upstream source inspection
+captured by the PoC developer on 2026-12-15 (https access to github.com and quay.io)
+
+verify.sh exercises only the releases that publish an artifact (26.8.2 image,
+26.8.3 release tarball). 26.6.10 and 26.4.19 have no container image and no
+GitHub release asset, so they are checked in upstream source instead:
+
+  $ curl -sS "https://api.github.com/repos/keycloak/keycloak/releases/tags/26.8.3"
+  assets: keycloak-26.8.3.tar.gz, keycloak-26.8.3.tar.gz.asc, ...
+  $ curl -sS -o /dev/null -w "%{http_code}" "https://api.github.com/repos/keycloak/keycloak/releases/tags/26.4.19"
+  404
+  $ curl -sS -o /dev/null -w "%{http_code}" "https://api.github.com/repos/keycloak/keycloak/releases/tags/26.6.10"
+  404
+  $ curl -sS "https://quay.io/api/v1/repository/keycloak/keycloak/tag/?filter_tag_name=like:26.4&limit=5"
+  name: 26.4, 26.4.7-0, 26.4.7, 26.4.6-0, 26.4.6   <- no 26.4.19 image
+  $ docker manifest inspect quay.io/keycloak/keycloak:26.4.19
+  no such manifest: quay.io/keycloak/keycloak:26.4.19
+
+Tags resolved to commits (github git refs, annotated tags peeled):
+  26.4.18-redhat2  125618ded05de78d0ff044eee78bcfc5d08ca68b
+  26.4.19          15e873c6a4224e2b1c483d34d577dc284b1a5074
+  26.6.9-redhat2   e5e003e1192ca08681ebbdfc33324e5d3a56ec89
+  26.6.10          aafe9ec0a208bebc78fd2a52d3ffdc6a83f3b246
+  26.8.2           e514445f9dcdabc5bdcf67cab56c1e49655de067   (exercised: vulnerable)
+  26.8.3           877a59c2b810b774b743818e805d132983803b0c   (exercised: fixed)
+
+==========================================================================
+1) 26.4.19 - the fix is ABSENT (not listed as fixed in poc.json)
+==========================================================================
+  $ curl -sSL -o kc.tgz "https://codeload.github.com/keycloak/keycloak/tar.gz/refs/tags/26.4.19"
+  $ sha256sum kc.tgz
+  44aef88298149c23fdfd9d0176871d3ff15538dfb32b94204dd9978c56f74eff  kc.tgz
+  $ tar xzf kc.tgz --strip-components=1
+  $ grep -rn checkAdminGroupRoles --include=*.java . | wc -l
+  0
+
+  GroupResource.addChild() at 26.4.19 (only requireManage checks, then the move):
+
+        public Response addChild(GroupRepresentation rep) {
+            this.auth.groups().requireManage(group);
+    
+            String groupName = rep.getName();
+            if (ObjectUtil.isBlank(groupName)) {
+                throw ErrorResponse.error("Group name is missing", Response.Status.BAD_REQUEST);
+            }
+    
+            try {
+                Response.ResponseBuilder builder = Response.status(204);
+                GroupModel child;
+                if (rep.getId() != null) {
+                    child = realm.getGroupById(rep.getId());
+                    if (child == null) {
+                        throw new NotFoundException("Could not find child by id");
+                    }
+                    auth.groups().requireManage(child);
+                    if (!Objects.equals(child.getParentId(), group.getId())) {
+                        realm.moveGroup(child, group);
+
+  $ grep -n "CannotMoveGroupUnderAdminGroup\|MoveGroup" \
+      tests/base/src/test/java/org/keycloak/tests/admin/authz/rbac/RealmAdminAccessTest.java
+  (no output: the regression test is absent)
+
+  The 26.4 branch is structurally older: its GroupUtils.java is 5057 bytes and
+  has no administrative-role helper at all, while 26.6/26.8 carry the ~13 kB
+  version that defines checkAdminGroupRoles().
+
+  $ github compare 26.4.18-redhat2...26.4.19
+  status=diverged ahead_by=25 total_commits=25
+  contains 4a640a9eb420 (the CVE fix): false
+
+==========================================================================
+2) 26.6.10 - the fix is PRESENT in GroupResource.addChild
+==========================================================================
+
+                        throw new NotFoundException("Could not find child by id");
+                    }
+                    auth.groups().requireManage(child);
+                    if (!Objects.equals(child.getParentId(), group.getId())) {
+                        GroupUtils.checkAdminGroupRoles(group, auth);
+                        realm.moveGroup(child, group);
+                    }
+
+  Note: the second hunk of the same commit (OrganizationGroupResource.addSubGroup)
+  landed on 26.8 only. On 26.6 that organization endpoint only accepts groups of
+  type ORGANIZATION, so it is not the 'move any group you manage' path.
+
+==========================================================================
+3) 26.8.2 (vulnerable) vs 26.8.3 (fixed)
+==========================================================================
+  GroupResource.addChild() move branch, 26.8.2:
+
+        public Response addChild(GroupRepresentation rep) {
+            this.auth.groups().requireManage(group);
+    
+            if (rep == null) {
+                throw ErrorResponse.error("Group representation is missing", Response.Status.BAD_REQUEST);
+            }
+    
+            String groupName = rep.getName();
+            if (isBlank(groupName)) {
+                throw ErrorResponse.error("Group name is missing", Response.Status.BAD_REQUEST);
+            }
+    
+            try {
+                Response.ResponseBuilder builder = Response.status(204);
+                GroupModel child;
+                if (rep.getId() != null) {
+                    child = realm.getGroupById(rep.getId());
+                    if (child == null) {
+                        throw new NotFoundException("Could not find child by id");
+                    }
+                    auth.groups().requireManage(child);
+                    if (!Objects.equals(child.getParentId(), group.getId())) {
+                        realm.moveGroup(child, group);
+
+  GroupResource.addChild() move branch, 26.8.3:
+
+        public Response addChild(GroupRepresentation rep) {
+            this.auth.groups().requireManage(group);
+    
+            if (rep == null) {
+                throw ErrorResponse.error("Group representation is missing", Response.Status.BAD_REQUEST);
+            }
+    
+            String groupName = rep.getName();
+            if (isBlank(groupName)) {
+                throw ErrorResponse.error("Group name is missing", Response.Status.BAD_REQUEST);
+            }
+    
+            try {
+                Response.ResponseBuilder builder = Response.status(204);
+                GroupModel child;
+                if (rep.getId() != null) {
+                    child = realm.getGroupById(rep.getId());
+                    if (child == null) {
+                        throw new NotFoundException("Could not find child by id");
+                    }
+                    if (Organizations.isOrganizationGroup(child)) {
+                        throw ErrorResponse.error("Cannot manage organization related group via non Organization API.", Response.Status.BAD_REQUEST);
+                    }
+                    auth.groups().requireManage(child);
+                    if (!Objects.equals(child.getParentId(), group.getId())) {
+                        GroupUtils.checkAdminGroupRoles(group, auth);
+                        realm.moveGroup(child, group);
+
+Conclusion: 26.8.3 and 26.6.10 contain GroupUtils.checkAdminGroupRoles() on the
+group-move path; tag 26.4.19 does not, so 26.4.19 is not published as fixed and
+is not advertised as safe. Only 26.8.2 -> 26.8.3 is exercised live by verify.sh.

@@ -1,0 +1,156 @@
+{
+  "checks": [
+    {
+      "name": "vulnerable: scenario completed",
+      "status": "pass"
+    },
+    {
+      "expected": "26.8.2",
+      "name": "vulnerable: version",
+      "observed": "26.8.2",
+      "status": "pass"
+    },
+    {
+      "expected": true,
+      "name": "vulnerable: admin_composite_contains_realm_admin",
+      "observed": true,
+      "status": "pass"
+    },
+    {
+      "expected": 403,
+      "name": "vulnerable: baseline_clients_status",
+      "observed": 403,
+      "status": "pass"
+    },
+    {
+      "expected": 204,
+      "name": "vulnerable: control_move_status",
+      "observed": 204,
+      "status": "pass"
+    },
+    {
+      "expected": true,
+      "name": "vulnerable: control_parent_ok",
+      "observed": true,
+      "status": "pass"
+    },
+    {
+      "expected": 204,
+      "name": "vulnerable: destination_move_status",
+      "observed": 204,
+      "status": "pass"
+    },
+    {
+      "expected": true,
+      "name": "vulnerable: moved_under_destination",
+      "observed": true,
+      "status": "pass"
+    },
+    {
+      "expected": 200,
+      "name": "vulnerable: post_move_clients_status",
+      "observed": 200,
+      "status": "pass"
+    },
+    {
+      "expected": true,
+      "name": "vulnerable: delegated_admin_became_realm_admin",
+      "observed": true,
+      "status": "pass"
+    },
+    {
+      "name": "fixed: scenario completed",
+      "status": "pass"
+    },
+    {
+      "expected": "26.8.3",
+      "name": "fixed: version",
+      "observed": "26.8.3",
+      "status": "pass"
+    },
+    {
+      "expected": true,
+      "name": "fixed: admin_composite_contains_realm_admin",
+      "observed": true,
+      "status": "pass"
+    },
+    {
+      "expected": 403,
+      "name": "fixed: baseline_clients_status",
+      "observed": 403,
+      "status": "pass"
+    },
+    {
+      "expected": 204,
+      "name": "fixed: control_move_status",
+      "observed": 204,
+      "status": "pass"
+    },
+    {
+      "expected": true,
+      "name": "fixed: control_parent_ok",
+      "observed": true,
+      "status": "pass"
+    },
+    {
+      "expected": 403,
+      "name": "fixed: destination_move_status",
+      "observed": 403,
+      "status": "pass"
+    },
+    {
+      "expected": false,
+      "name": "fixed: moved_under_destination",
+      "observed": false,
+      "status": "pass"
+    },
+    {
+      "expected": 403,
+      "name": "fixed: post_move_clients_status",
+      "observed": 403,
+      "status": "pass"
+    },
+    {
+      "expected": false,
+      "name": "fixed: delegated_admin_became_realm_admin",
+      "observed": false,
+      "status": "pass"
+    }
+  ],
+  "cve": "CVE-2026-116468",
+  "evidence_digest": "sha256:c84b88fc1cbd6df00056c5cfb2369cc0285a382014546f55c54c5f61411ba3be",
+  "fixed": {
+    "admin_composite_contains_realm_admin": true,
+    "baseline_clients_status": 403,
+    "control_move_status": 204,
+    "control_parent_ok": true,
+    "delegated_admin_became_realm_admin": false,
+    "destination_move_status": 403,
+    "distribution_sha256": "93c1f35fe34d210332c54f16ce7feb6e01b4da456baa5d6700d18125b98e2641",
+    "moved_under_destination": false,
+    "post_move_clients_status": 403,
+    "product": "keycloak",
+    "source_commit": "877a59c2b810b774b743818e805d132983803b0c",
+    "version": "26.8.3"
+  },
+  "parse_error": null,
+  "pass": true,
+  "poc_id": "vulnz-5707",
+  "probe_rc": 0,
+  "signal_id": 5707,
+  "verifier": "verify.sh",
+  "vulnerable": {
+    "admin_composite_contains_realm_admin": true,
+    "baseline_clients_status": 403,
+    "control_move_status": 204,
+    "control_parent_ok": true,
+    "delegated_admin_became_realm_admin": true,
+    "destination_move_status": 204,
+    "image": "quay.io/keycloak/keycloak:26.8.2@sha256:8671e6d0c04be1cbad611282a4f01180c548af08a2b028686b00245e90c24406",
+    "moved_under_destination": true,
+    "post_move_clients_status": 200,
+    "product": "keycloak",
+    "source_commit": "e514445f9dcdabc5bdcf67cab56c1e49655de067",
+    "version": "26.8.2"
+  }
+}

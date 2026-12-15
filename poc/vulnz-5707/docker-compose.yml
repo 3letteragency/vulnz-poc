@@ -1,0 +1,71 @@
+# CVE-2026-116468: delegated admin -> realm-admin via group move.
+# The two Keycloak servers and the probe share an internal-only network. No
+# container publishes a port, mounts a host path or runs privileged.
+
+x-keycloak: &keycloak
+  command: ["start-dev", "--http-port=8080"]
+  environment: &keycloak-env
+    KC_BOOTSTRAP_ADMIN_USERNAME: admin
+    KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    KC_HEALTH_ENABLED: "true"
+    KC_HOSTNAME_STRICT: "false"
+    KC_LOG_LEVEL: warn
+  # Keycloak's dev-mode augmentation writes transformed bytecode into
+  # /opt/keycloak/lib/quarkus on first start, so the root filesystem cannot be
+  # read-only. Data and temp stay on noexec tmpfs instead.
+  tmpfs:
+    - /opt/keycloak/data:rw,noexec,nosuid,size=512m
+    - /tmp:rw,noexec,nosuid,size=128m
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  restart: "no"
+  pids_limit: 512
+  mem_limit: 1536m
+  cpus: "2.0"
+  networks:
+    - poc-net
+
+services:
+  keycloak-vulnerable:
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:8671e6d0c04be1cbad611282a4f01180c548af08a2b028686b00245e90c24406
+    <<: *keycloak
+
+  keycloak-fixed:
+    build:
+      context: .
+      dockerfile: Dockerfile.keycloak-fixed
+    image: vulnz-5707-keycloak-fixed:local
+    <<: *keycloak
+
+  probe:
+    build:
+      context: .
+      dockerfile: Dockerfile.probe
+    image: vulnz-5707-probe:local
+    command:
+      - "http://keycloak-vulnerable:8080"
+      - "http://keycloak-fixed:8080"
+    depends_on:
+      - keycloak-vulnerable
+      - keycloak-fixed
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+    pids_limit: 128
+    mem_limit: 256m
+    cpus: "1.0"
+    networks:
+      - poc-net
+
+networks:
+  poc-net:
+    # No gateway: the probe reaches only the two target containers, and the
+    # Keycloak servers have no egress once built.
+    internal: true

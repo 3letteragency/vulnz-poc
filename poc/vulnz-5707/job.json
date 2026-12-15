@@ -1,0 +1,98 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-5707",
+  "signal_id": 5707,
+  "signal_uid": "multibranch:keycloak/keycloak:2026-12-15",
+  "tier": "LIVE_STEALTH_HIGH_IMPACT",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 2,
+  "agent": "poc-agent-1",
+  "lease_until": "2026-12-15T20:46:19Z",
+  "updated_at": "2026-12-15T16:50:40Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-15T15:49:00Z",
+      "result": "ok",
+      "notes": "verdict agent:diff-analyst SECURITY_CONFIRMED; fix commit 4a640a9eb420 (main 1316705da5d8) pinned; 26.8.2 and 26.8.3 tags resolved"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-15T16:19:40Z",
+      "result": "ok",
+      "notes": "quay.io/keycloak/keycloak:26.8.2 by digest; 26.8.3 distribution sha256 93c1f35f... verified"
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-15T16:24:00Z",
+      "result": "ok",
+      "notes": "26.8.2: baseline clients=403, control move=204, destination move=204, parent=destination, post-move clients=200"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-15T16:24:00Z",
+      "result": "ok",
+      "notes": "26.8.3: baseline clients=403, control move=204, destination move=403, parent=ordinary-parent, post-move clients=403"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T16:26:00Z",
+      "result": "ok",
+      "notes": "README/analysis/poc.json/x_post/fix-keycloak.patch/expected written; schema v1.1 validated"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T16:32:00Z",
+      "result": "ok",
+      "notes": "verify.sh --json pass=true; normalized evidence digest stable across runs; result.json emitted"
+    },
+    {
+      "step": "review",
+      "at": "2026-12-15T16:34:45Z",
+      "result": "fail",
+      "notes": "reviewer: changes_requested (26.4.19 must not be listed as fixed; vendor metadata drift; x_post repeats the claim)"
+    },
+    {
+      "step": "source",
+      "at": "2026-12-15T16:40:00Z",
+      "result": "ok",
+      "notes": "feedback re-verified against upstream source: tag 26.4.19 (15e873c6) full tree has 0 occurrences of checkAdminGroupRoles, GroupResource.addChild unguarded, no group-move regression test, compare 26.4.18-redhat2...26.4.19 lacks the fix; 26.6.10 (aafe9ec0) carries the guard; 26.8 fix is f82c40cf9d04, 4a640a9eb420 is the 26.6 backport; no 26.4.19/26.6.10 image or release asset exists"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T16:44:00Z",
+      "result": "ok",
+      "notes": "revision 2: product.fixed=[26.8.3,26.6.10], vendor=keycloak, 26.4.19 caveat in verification.fixed, provenance fix_commit f82c40cf9d04; README/analysis corrected; fix-keycloak.patch regenerated from the real 26.8 commit; expected/source-inspection.txt added; x_post 208 chars and identical in both files; schema v1.1 0 errors"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T16:45:00Z",
+      "result": "ok",
+      "notes": "full re-run ./verify.sh --json exit 0 pass=true; result.json sha256 e2b5801d5dff unchanged and evidence_digest sha256:c84b88fc1cbd unchanged (harness untouched by the doc-only revision)"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T16:46:19Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T16:47:51Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=e2b5801d5dff evidence_digest=sha256:c84b88fc1cbd6df00056c5cfb2369cc0285a382014546f55c54c5f61411ba3be (shipped result.json preserved)"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-15T16:50:40Z",
+      "result": "ok",
+      "notes": "review approved; ready for publisher"
+    }
+  ],
+  "artifacts": {
+    "package": "poc/vulnz-5707",
+    "result": "result.json",
+    "verify": "verify.sh"
+  }
+}
