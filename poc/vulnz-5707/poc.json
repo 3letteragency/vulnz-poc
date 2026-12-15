@@ -1,0 +1,101 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-5707",
+  "name": "Keycloak delegated admin to realm-admin privilege escalation via group move",
+  "signal_id": 5707,
+  "signal_uid": "multibranch:keycloak/keycloak:2026-12-15",
+  "signal_url": "https://vulnz.watch/v/5707",
+  "signal_kind": "MULTI_BRANCH",
+  "signal_primary_cve": "CVE-2026-116468",
+  "origin_signal_id": 5707,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "stealth",
+    "reason": "LIVE_STEALTH_HIGH_IMPACT; the CVE id appears only in the fix commit message, no public advisory or exploit existed at development time"
+  },
+  "revision": 2,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": "CVE-2026-116468",
+  "cves": [
+    "CVE-2026-116468"
+  ],
+  "product": {
+    "vendor": "keycloak",
+    "name": "Keycloak",
+    "vulnerable": [
+      "26.8.2"
+    ],
+    "fixed": [
+      "26.8.3",
+      "26.6.10"
+    ]
+  },
+  "bug_class": "privilege-escalation (authorization bypass, incomplete fix of CVE-2026-94000)",
+  "impact": {
+    "type": "a delegated realm admin holding only realm-management/manage-users moves a group under a group carrying realm-admin and inherits full realm administration",
+    "auth": "authenticated delegated admin (realm-management/manage-users) who is a member of the moved group",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "26.8.2: POST groups/<destination>/children returns 204, group reparented under destination, re-issued token reads /clients with 200 (realm-admin)",
+    "fixed": "26.8.3: same move returns 403, group stays under ordinary-parent, re-issued token reads /clients with 403. 26.6.10 carries the same GroupUtils.checkAdminGroupRoles guard on the move path (source-verified at tag aafe9ec0); 26.4.19 does not - tag 15e873c6 has no checkAdminGroupRoles anywhere and GroupResource.addChild is unguarded, so 26.4.19 is not fixed",
+    "sanitizer": null,
+    "checked_at": "2026-12-15T16:45:00Z",
+    "verifier": "verify.sh",
+    "attestation": "sha256:c84b88fc1cbd6df00056c5cfb2369cc0285a382014546f55c54c5f61411ba3be over the normalized vulnerable/fixed observations"
+  },
+  "artifact": {
+    "path": "poc/vulnz-5707",
+    "build": "docker compose build",
+    "run": "./verify.sh",
+    "source_commit": "877a59c2b810b774b743818e805d132983803b0c",
+    "image": "quay.io/keycloak/keycloak:26.8.2@sha256:8671e6d0c04be1cbad611282a4f01180c548af08a2b028686b00245e90c24406",
+    "image_digest": "sha256:8671e6d0c04be1cbad611282a4f01180c548af08a2b028686b00245e90c24406",
+    "result": "result.json"
+  },
+  "provenance": {
+    "source": "https://github.com/keycloak/keycloak/compare/26.8.2...26.8.3 - 26.8 fix f82c40cf9d04faebadb4bb9696f6d5d95a29b266, 26.6 backport 4a640a9eb42093a2495b4a06f3ee74e962db7bec, main 1316705da5d8841bc101e1adadd0e9e1b2338e87",
+    "fix_commit": "f82c40cf9d04faebadb4bb9696f6d5d95a29b266",
+    "retrieved_at": "2026-12-15T16:20:00Z"
+  },
+  "safety": {
+    "network": "target-only",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "Two Keycloak servers and the stdlib probe share an internal-only compose network; no published ports, no host paths, containers drop all capabilities with no-new-privileges and memory/pid limits."
+  },
+  "public_alternatives": [
+    {
+      "url": "https://github.com/keycloak/keycloak/blob/1316705da5d8841bc101e1adadd0e9e1b2338e87/tests/base/src/test/java/org/keycloak/tests/admin/authz/rbac/RealmAdminAccessTest.java",
+      "source": "github",
+      "commit": "1316705da5d8841bc101e1adadd0e9e1b2338e87",
+      "license": "Apache-2.0",
+      "checked_at": "2026-12-15",
+      "verdict": "upstream regression test, not an exploit",
+      "notes": "testManageUsersAdminCannotMoveGroupUnderAdminGroup; the container scenario mirrors it. No public PoC or advisory for CVE-2026-116468 was found."
+    },
+    {
+      "url": "https://github.com/keycloak/keycloak/commit/f82c40cf9d04faebadb4bb9696f6d5d95a29b266",
+      "source": "github",
+      "commit": "f82c40cf9d04faebadb4bb9696f6d5d95a29b266",
+      "license": "Apache-2.0",
+      "checked_at": "2026-12-15",
+      "verdict": "upstream fix commit (26.8 branch, present in 26.8.3)",
+      "notes": "Adds GroupUtils.checkAdminGroupRoles before moveGroup in GroupResource.addChild and OrganizationGroupResource.addSubGroup plus the regression tests; the commit message is the only public reference to the CVE."
+    },
+    {
+      "url": "https://github.com/keycloak/keycloak/commit/4a640a9eb42093a2495b4a06f3ee74e962db7bec",
+      "source": "github",
+      "commit": "4a640a9eb42093a2495b4a06f3ee74e962db7bec",
+      "license": "Apache-2.0",
+      "checked_at": "2026-12-15",
+      "verdict": "26.6 backport of the same fix (present in 26.6.10, no organization hunk)",
+      "notes": "The feed lists this cherry-pick for 26.6 and 26.8, but source shows 26.8.3 carries f82c40cf9d04 instead; 26.4.19 carries neither."
+    }
+  ],
+  "brand": "vulnz.watch",
+  "x_post": "CVE-2026-116468 (Keycloak 26.8.2): a delegated admin with manage-users moves a group under a realm-admin group, inheriting realm-admin. 26.8.3 rejects it (403 vs 204); 26.4.19 lacks this guard. Container PoC."
+}

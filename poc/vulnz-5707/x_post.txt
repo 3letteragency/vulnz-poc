@@ -1,0 +1,1 @@
+CVE-2026-116468 (Keycloak 26.8.2): a delegated admin with manage-users moves a group under a realm-admin group, inheriting realm-admin. 26.8.3 rejects it (403 vs 204); 26.4.19 lacks this guard. Container PoC.
