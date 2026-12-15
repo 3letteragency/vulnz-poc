@@ -1,0 +1,201 @@
+{
+  "poc_id": "vulnz-241",
+  "verifier": "verify.sh",
+  "target": {
+    "product": "redis/redis",
+    "vulnerable": "8.8.5",
+    "fixed": "8.8.6",
+    "vulnerable_commit": "c3322e799c581a17d4a66420462f22e4aa27dd89",
+    "fixed_commit": "2c30c4009b0ff2aa7f848e420508f80769d37881",
+    "images": [
+      "vulnz-241-redis:local (redis-server 8.8.5 + 8.8.6)"
+    ]
+  },
+  "vulnerable": {
+    "server_version": "8.8.5",
+    "multi_probe_auth": "ok",
+    "multi_probe_set": "DENIED",
+    "multi_probe_eval": "DENIED",
+    "multi_auth": "ok",
+    "multi_multi": "\"OK\"",
+    "multi_queued_deluser": "\"QUEUED\"",
+    "multi_queued_eval": "\"QUEUED\"",
+    "multi_exec_reply": "io-error",
+    "multi_secret": "pwned",
+    "multi_acl_log_count": "0",
+    "multi_acl_log_username": "",
+    "multi_acl_log_object": "",
+    "multi_acl_log_context": "",
+    "multi_acl_log_reason": "",
+    "multi_attacker_still_exists": "false",
+    "blocked_auth": "ok",
+    "blocked_blocked": "yes",
+    "blocked_queued_deluser": "\"QUEUED\"",
+    "blocked_queued_rpush": "\"QUEUED\"",
+    "blocked_exec_reply": "[1,1]",
+    "blocked_woken_reply": "io-error",
+    "blocked_list": "[]"
+  },
+  "fixed": {
+    "server_version": "8.8.6",
+    "multi_probe_auth": "ok",
+    "multi_probe_set": "DENIED",
+    "multi_probe_eval": "DENIED",
+    "multi_auth": "ok",
+    "multi_multi": "\"OK\"",
+    "multi_queued_deluser": "\"QUEUED\"",
+    "multi_queued_eval": "\"QUEUED\"",
+    "multi_exec_reply": "io-error",
+    "multi_secret": "nil",
+    "multi_acl_log_count": "1",
+    "multi_acl_log_username": "(unpriv)",
+    "multi_acl_log_object": "eval",
+    "multi_acl_log_context": "multi",
+    "multi_acl_log_reason": "command",
+    "multi_attacker_still_exists": "false",
+    "blocked_auth": "ok",
+    "blocked_blocked": "yes",
+    "blocked_queued_deluser": "\"QUEUED\"",
+    "blocked_queued_rpush": "\"QUEUED\"",
+    "blocked_exec_reply": "[1,1]",
+    "blocked_woken_reply": "io-error",
+    "blocked_list": "[\"a\"]"
+  },
+  "checks": [
+    {
+      "name": "vulnerable target runs 8.8.5",
+      "status": "pass"
+    },
+    {
+      "name": "fixed target runs 8.8.6",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable authenticates the low-privileged user",
+      "status": "pass"
+    },
+    {
+      "name": "fixed authenticates the low-privileged user",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable user cannot SET directly",
+      "status": "pass"
+    },
+    {
+      "name": "fixed user cannot SET directly",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable user cannot SET through EVAL",
+      "status": "pass"
+    },
+    {
+      "name": "fixed user cannot SET through EVAL",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable queues MULTI/EXEC",
+      "status": "pass"
+    },
+    {
+      "name": "fixed queues MULTI/EXEC",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable queues the self DELUSER",
+      "status": "pass"
+    },
+    {
+      "name": "fixed queues the self DELUSER",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable queues the EVAL",
+      "status": "pass"
+    },
+    {
+      "name": "fixed queues the EVAL",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable deletes the user",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable EXEC runs the queued EVAL",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable writes the forbidden key",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable records no ACL denial",
+      "status": "pass"
+    },
+    {
+      "name": "fixed deletes the user",
+      "status": "pass"
+    },
+    {
+      "name": "fixed EXEC reports a NOPERM",
+      "status": "pass"
+    },
+    {
+      "name": "fixed does not write the forbidden key",
+      "status": "pass"
+    },
+    {
+      "name": "fixed records an ACL denial",
+      "status": "pass"
+    },
+    {
+      "name": "fixed logs the unprivileged placeholder user",
+      "status": "pass"
+    },
+    {
+      "name": "fixed logs the denied EVAL",
+      "status": "pass"
+    },
+    {
+      "name": "fixed logs the MULTI context",
+      "status": "pass"
+    },
+    {
+      "name": "fixed log blames the denied command",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable blocked client wakes after DELUSER",
+      "status": "pass"
+    },
+    {
+      "name": "fixed blocked client wakes after DELUSER",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable revoked BLPOP consumes the pushed element",
+      "status": "pass"
+    },
+    {
+      "name": "fixed revoked BLPOP leaves the element in the list",
+      "status": "pass"
+    },
+    {
+      "name": "trigger harness exited zero",
+      "status": "pass"
+    },
+    {
+      "name": "target pair came up",
+      "status": "pass"
+    },
+    {
+      "name": "trigger harness reported completion",
+      "status": "pass"
+    }
+  ],
+  "evidence_digest": "sha256:77ca74ede35e5cfc66b74b757faeaa034d406c92dd7301d400fc5080d3bba13a",
+  "pass": true,
+  "test_rc": 0
+}
