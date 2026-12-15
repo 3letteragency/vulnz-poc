@@ -1,0 +1,2 @@
+[2026-12-15 00:21:36,297]   INFO -   jetbrains.buildServer.SERVER - CVE-2026-136858: agent registration filter is installed
+[2026-12-15 00:24:25,446]   WARN -   jetbrains.buildServer.SERVER - CVE-2026-136858: rejected registration for agent ID 1 because the authorization token does not match

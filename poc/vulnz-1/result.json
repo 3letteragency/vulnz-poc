@@ -1,0 +1,219 @@
+{
+  "poc_id": "vulnz-1",
+  "signal_uid": "kev:CVE-2026-136858",
+  "verifier": "verify.sh",
+  "harness": "test.sh",
+  "platform": {
+    "network": "attack path internal-only (tc-net, internal: true); tc-fixed is internal-only too",
+    "declared_egress": [
+      "egress-proxy only: ca.jetbrains.com:80 and :443 (hard-coded socat upstream)"
+    ],
+    "published_ports": false,
+    "host_mounts": false,
+    "images": {
+      "server": "jetbrains/teamcity-server:2026.2.2-linux@sha256:2db18b4c24af1b3794a276523a093db7d7d4599afe5c83da3ac7e71ddbfb0845",
+      "agent": "jetbrains/teamcity-agent:2026.2.2-linux@sha256:e7aad610e813e06c40f82306f3f168f373b3b221dd40008e359ee415e5d9967a",
+      "seed": "alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc",
+      "proxy": "alpine/socat:1.8.0.0@sha256:a6be4c0262b339c53ddad723cdd178a1a13271e1137c65e27f90a08c16de02b8",
+      "patch": "CVE-2026-136858-patch.zip sha256 d571736e0dd607907be5b24c8f32404956303e532edc74ca59488e2765addb21"
+    }
+  },
+  "vulnerable": {
+    "version": "2026.2.2",
+    "seed_agent_count": 1,
+    "forged": {
+      "status": 200,
+      "agent_id": "21",
+      "agent_name": "victim-agent-1",
+      "authorized": false,
+      "connected": true,
+      "session_id": "21:e5ce1aee5130434cccad5cebbad566a3",
+      "session_token": "e5ce1aee5130434cccad5cebbad566a3"
+    },
+    "logs": {
+      "mismatch_present": true,
+      "mismatch_line": "[2026-12-15 00:24:25,347]   WARN -    jetbrains.buildServer.AGENT - The connecting agent \"victim-agent\" {id=1, protocol=unidirectional, host=172.28.0.5:9090, version: pre5.0/pre5.0, agentTypeId=0, registered since 2026-12-15 00:24:25.346} has id of the existing agent, but different authorization token \"attacker-token\"; will treat this connecting agent as a new one",
+      "unauthorized_present": true,
+      "unauthorized_line": "[2026-12-15 00:24:25,411]   WARN -    jetbrains.buildServer.AGENT - Agent \"victim-agent-1\" {id=21} is unauthorized on registration"
+    },
+    "session_check": {
+      "poll_status": 0,
+      "poll_curl_rc": 28,
+      "bogus_session_status": 401
+    },
+    "victim": {
+      "id": 1,
+      "authorized": true,
+      "connected": true
+    },
+    "controls": {
+      "correct_token": {
+        "status": 200,
+        "agent_id": "1"
+      },
+      "nonexistent_agent": {
+        "status": 200,
+        "agent_id": "22"
+      }
+    }
+  },
+  "fixed": {
+    "version": "2026.2.2 + CVE-2026-136858-patch 1.0.1",
+    "seed_agent_count": 1,
+    "forged": {
+      "status": 403
+    },
+    "logs": {
+      "filter_installed_present": true,
+      "filter_installed_line": "[2026-12-15 00:21:36,297]   INFO -   jetbrains.buildServer.SERVER - CVE-2026-136858: agent registration filter is installed",
+      "rejection_present": true,
+      "rejection_line": "[2026-12-15 00:24:25,446]   WARN -   jetbrains.buildServer.SERVER - CVE-2026-136858: rejected registration for agent ID 1 because the authorization token does not match"
+    },
+    "victim": {
+      "id": 1,
+      "authorized": true
+    },
+    "controls": {
+      "correct_token": {
+        "status": 200,
+        "agent_id": "1"
+      },
+      "nonexistent_agent": {
+        "status": 200,
+        "agent_id": "21"
+      }
+    }
+  },
+  "checks": [
+    {
+      "name": "the fixed server has no direct egress network",
+      "status": "pass",
+      "expected": "not attached to tc-egress",
+      "observed": "not attached"
+    },
+    {
+      "name": "the egress bridge contains exactly one container (the allowlist proxy)",
+      "status": "pass",
+      "expected": "1 container: egress-proxy",
+      "observed": "count=1 is_proxy=1 proxy_on_egress=1"
+    },
+    {
+      "name": "isolated stack is up",
+      "status": "pass",
+      "expected": "vulnerable=1 fixed=1",
+      "observed": "vulnerable=1 fixed=1"
+    },
+    {
+      "name": "seed starts with exactly one agent on each server",
+      "status": "pass",
+      "expected": "1/1",
+      "observed": "1/1"
+    },
+    {
+      "name": "victim agent 1 is connected on the vulnerable server",
+      "status": "pass",
+      "expected": "connected=true",
+      "observed": "true"
+    },
+    {
+      "name": "vulnerable accepts the forged registration (agentId=1, different token)",
+      "status": "pass",
+      "expected": 200,
+      "observed": 200
+    },
+    {
+      "name": "vulnerable creates a new agent rather than reusing agent 1",
+      "status": "pass",
+      "expected": "new agent id != 1",
+      "observed": "21"
+    },
+    {
+      "name": "the new agent is unauthorized in the default configuration",
+      "status": "pass",
+      "expected": "authorized=false",
+      "observed": "false"
+    },
+    {
+      "name": "vulnerable logs the mismatched-token decision",
+      "status": "pass",
+      "expected": "mismatch log line present",
+      "observed": "present"
+    },
+    {
+      "name": "vulnerable logs that the new agent is unauthorized",
+      "status": "pass",
+      "expected": "unauthorized-on-registration log line present",
+      "observed": "present"
+    },
+    {
+      "name": "attacker receives a usable TeamCity-AgentSessionId",
+      "status": "pass",
+      "expected": "21:<token>",
+      "observed": "21:e5ce1aee5130434cccad5cebbad566a3"
+    },
+    {
+      "name": "attacker session is accepted by /commands/next (long-poll or 200)",
+      "status": "pass",
+      "expected": "curl rc 28 (long-poll) or HTTP 200",
+      "observed": "rc=28 status=0"
+    },
+    {
+      "name": "bogus session is rejected",
+      "status": "pass",
+      "expected": 401,
+      "observed": 401
+    },
+    {
+      "name": "vulnerable still accepts the correct token for agent 1",
+      "status": "pass",
+      "expected": "200 + agent 1",
+      "observed": "200 + agent 1"
+    },
+    {
+      "name": "vulnerable still accepts a nonexistent agent ID",
+      "status": "pass",
+      "expected": "200 + new agent",
+      "observed": "200 + agent 22"
+    },
+    {
+      "name": "patched server rejects the same forged registration",
+      "status": "pass",
+      "expected": 403,
+      "observed": 403
+    },
+    {
+      "name": "patched server installed the vendor registration filter",
+      "status": "pass",
+      "expected": "CVE-2026-136858 filter-installed line present",
+      "observed": "present"
+    },
+    {
+      "name": "patched server logs the vendor rejection line",
+      "status": "pass",
+      "expected": "CVE-2026-136858 rejection line present",
+      "observed": "present"
+    },
+    {
+      "name": "patched server still accepts the correct token for agent 1",
+      "status": "pass",
+      "expected": "200 + agent 1",
+      "observed": "200 + agent 1"
+    },
+    {
+      "name": "patched server still accepts a nonexistent agent ID (selective filter)",
+      "status": "pass",
+      "expected": "200 + new agent",
+      "observed": "200 + agent 21"
+    },
+    {
+      "name": "victim agent 1 stays authorized on the patched server",
+      "status": "pass",
+      "expected": "authorized=true",
+      "observed": "true"
+    }
+  ],
+  "pass": true,
+  "verified_at": "2026-12-15T00:24:32Z",
+  "evidence_digest": "sha256:5772b54c2a41c876b68f34bee7c2dbbb2297d1c7eed122e7fde1ecf558ac2d22",
+  "evidence_digest_note": "sha256 over the normalized observations: no verified_at, session token or per-run agent id.  Invariant across re-runs of verify.sh on this artifact; poc.json freezes this value as the canonical evidence identity."
+}

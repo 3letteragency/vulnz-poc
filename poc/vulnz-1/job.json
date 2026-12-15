@@ -1,0 +1,143 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-1",
+  "signal_id": 1,
+  "signal_uid": "kev:CVE-2026-136858",
+  "tier": "NEW_KEV",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 1,
+  "agent": "poc-agent-1",
+  "lease_until": "2026-12-15T04:32:11Z",
+  "updated_at": "2026-12-15T00:44:00Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-14T23:08:41Z",
+      "result": "ok",
+      "notes": "revision 5 claimed after reviewer changes_requested on revision 4; vendor patch and base images stay pinned"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-14T23:30:23Z",
+      "result": "ok",
+      "notes": "fixed server is internal-only; ca.jetbrains.com is pinned to the single egress-proxy (socat upstream hard-coded to :80/:443) and the 1.0.1 security patch loads"
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-14T23:44:49Z",
+      "result": "ok",
+      "notes": "fresh seed 2026.2.2: forged agentId=1/attacker-token -\u003e 200, new agent authorized=false connected=true, mismatch+unauthorized log lines, session long-poll rc=28, bogus session 401"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-14T23:44:49Z",
+      "result": "ok",
+      "notes": "fresh seed 2026.2.2 + patch 1.0.1: forged -\u003e 403, filter-installed + rejection log lines, correct-token and nonexistent-agent controls 200"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-14T23:46:25Z",
+      "result": "ok",
+      "notes": "result.json frozen to sha256 4fd792a0... at 2026-12-14T23:44:49Z with evidence_digest sha256:5772b54c...; seed fixture pinned by seed/datadir.sha256; workspace files moved out of the package"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-14T23:44:49Z",
+      "result": "ok",
+      "notes": "canonical ./verify.sh --json exit 0, 21/21 checks, fresh verified_at, evidence_digest matches poc.json"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-14T23:51:10Z",
+      "result": "ok",
+      "notes": "developer clean-copy cross-check (/tmp/opencode/vulnz-1-clean): exit 0, 21/21, same evidence_digest sha256:5772b54c..., result.json sha256 be15e67b...; not an independent verifier attestation"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-14T23:46:25Z",
+      "result": "info",
+      "notes": "review_pending; no push from the developer. Publisher must use a clean checkout and commit only poc/vulnz-1/"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-14T23:53:06Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-14T23:58:18Z",
+      "result": "ok",
+      "notes": "verify.sh exited 0; result.json present"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T00:05:34Z",
+      "result": "paused",
+      "notes": "preempted by daemon shutdown"
+    },
+    {
+      "step": "source",
+      "at": "2026-12-15T00:06:35Z",
+      "result": "ok",
+      "notes": "claimed"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T00:19:16Z",
+      "result": "info",
+      "notes": "cold-start attempt: compose up returned before the attacker container accepted exec, so the probe emitted no observations (21/21 failed with empty values). Manual probe against the same stack passed. test.sh now gates on an exec readiness probe, retries staging, and prints probe stderr when the report is empty."
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T00:24:32Z",
+      "result": "ok",
+      "notes": "fresh canonical ./verify.sh --json, exit 0, 21/21 checks, result.json sha256 39fc2c6448efcd088f86eab2d122cd272548d6d5cfe5480d3d39b869dfc34dee, evidence_digest sha256:5772b54c2a41c876b68f34bee7c2dbbb2297d1c7eed122e7fde1ecf558ac2d22; metadata re-frozen to this run"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-15T00:25:05Z",
+      "result": "info",
+      "notes": "state=review_pending; developer does not push. Publisher must use a clean checkout and commit only poc/vulnz-1/"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T00:30:10Z",
+      "result": "ok",
+      "notes": "developer clean-copy cross-check (/tmp/opencode/vulnz-1-clean2, result.json pre-deleted): exit 0, 21/21, same evidence_digest sha256:5772b54c..., result.json sha256 777949d9...; not an independent verifier attestation"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T00:32:11Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T00:38:10Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=fe198c9a2ec3 evidence_digest=sha256:5772b54c2a41c876b68f34bee7c2dbbb2297d1c7eed122e7fde1ecf558ac2d22 (shipped result.json preserved)"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-15T00:44:00Z",
+      "result": "ok",
+      "notes": "review approved; ready for publisher"
+    }
+  ],
+  "artifacts": {
+    "attestation": "Developer-run canonical lifecycle at 2026-12-15T00:24:32Z, exit 0, 21/21. The shipped result.json is that exact run (sha256 39fc2c6448efcd088f86eab2d122cd272548d6d5cfe5480d3d39b869dfc34dee); evidence_digest sha256:5772b54c2a41c876b68f34bee7c2dbbb2297d1c7eed122e7fde1ecf558ac2d22. verify.sh deletes any stale result.json first and fails unless pass=true, every check passes, verified_at is fresh, and evidence_digest equals the value frozen in poc.json. This is not an independent verifier attestation; the verifier must reproduce it.",
+    "evidence_digest": "sha256:5772b54c2a41c876b68f34bee7c2dbbb2297d1c7eed122e7fde1ecf558ac2d22",
+    "logs": [
+      "expected/vulnerable.txt",
+      "expected/fixed.txt",
+      "expected/run.txt"
+    ],
+    "package": "poc/vulnz-1",
+    "result": "result.json",
+    "result_sha256": "39fc2c6448efcd088f86eab2d122cd272548d6d5cfe5480d3d39b869dfc34dee",
+    "verify": "verify.sh",
+    "workspace_state": "agent/, task.json, poc_development.json, review.json, verify.log, enrichment.json and x_post.txt were moved to /srv/vulnz-poc/.internal/vulnz-1/r5/ (gitignored, outside the package). The package contains only the publishable set documented in README.md; transcripts[] is empty and no transcript path is referenced."
+  }
+}
