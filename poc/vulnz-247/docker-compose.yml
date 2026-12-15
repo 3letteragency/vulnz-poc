@@ -2,7 +2,7 @@ services:
   nc303:
     image: nextcloud:35.0.3-apache
     ports:
-      - "18083:80"
+      - "127.0.0.1:18083:80"
     environment:
       SQLITE_DATABASE: nextcloud
       NEXTCLOUD_ADMIN_USER: admin
@@ -13,7 +13,7 @@ services:
   nc304:
     image: nextcloud:35.0.4-apache
     ports:
-      - "18084:80"
+      - "127.0.0.1:18084:80"
     environment:
       SQLITE_DATABASE: nextcloud
       NEXTCLOUD_ADMIN_USER: admin

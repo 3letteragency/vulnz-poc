@@ -1,0 +1,10 @@
+# upstream source check (inside the pinned images)
+## 35.0.3
+0
+135:			$calendar->setToken($share->getShareSecret());
+143:			$calendar->setToken($share->getShareSecret());
+## 35.0.4
+2
+148:			if (!$this->isPartyToCalendar($share, $calendar)) {
+154:					'Calendar is already shared with the sharee',
+261:	private function isPartyToCalendar(ICloudFederationShare $share, FederatedCalendarEntity $calendar): bool {

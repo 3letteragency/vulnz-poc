@@ -1,0 +1,8 @@
+System config value trusted_domains => 0 set to string localhost
+System config value trusted_domains => 1 set to string 127.0.0.1
+System config value overwrite.cli.url set to string http://localhost
+Config value 'ocm_signed_request_disabled' for app 'core' is now set to '1', stored as boolean in fast cache
+System config value trusted_domains => 0 set to string localhost
+System config value trusted_domains => 1 set to string 127.0.0.1
+System config value overwrite.cli.url set to string http://localhost
+Config value 'ocm_signed_request_disabled' for app 'core' is now set to '1', stored as boolean in fast cache

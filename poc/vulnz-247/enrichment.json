@@ -13,11 +13,14 @@
     "cve": null,
     "advisory": null,
     "verified_sources": [
+      "https://github.com/nextcloud/server/compare/v35.0.3...v35.0.4",
+      "https://github.com/nextcloud/server/commit/b943241870faa6fab274f9948e99ee31ac34eb4c",
+      "https://raw.githubusercontent.com/nextcloud/server/v35.0.3/apps/dav/lib/CalDAV/Federation/CalendarFederationProvider.php",
+      "https://raw.githubusercontent.com/nextcloud/server/v35.0.4/apps/dav/lib/CalDAV/Federation/CalendarFederationProvider.php",
       "https://github.com/nextcloud/security-advisories/security/advisories",
-      "https://services.nvd.nist.gov/rest/json/cves/2.0?keywordSearch=Nextcloud%20federated%20calendar",
-      "https://github.com/nextcloud/server/releases/tag/v35.0.4"
+      "https://services.nvd.nist.gov/rest/json/cves/2.0?keywordSearch=Nextcloud%20federated%20calendar"
     ],
-    "note": "Latest published Nextcloud advisory 2026-10-27; v35.0.4 released 2026-12-10. No CVE/GHSA found for the federated calendar share update.",
+    "note": "Upstream fix commit b9432418 is the merge base of v35.0.4 (0 behind, 160 ahead); the vulnerable 35.0.3 tree lacks isPartyToCalendar(). No CVE/GHSA found for the federated calendar share update.",
     "cve_discovered_via": null
   },
   "patch": {
@@ -44,7 +47,7 @@
   "poc": {
     "status": "confirmed",
     "artifact": "poc/vulnz-247",
-    "build": "docker compose up -d && ./test.sh",
+    "build": "./verify.sh",
     "trigger": "Second OCM /ocm/shares for an existing calendarUrl, from attacker@evil.remote with a new sharedSecret and access=2",
     "vulnerable": {
       "tag": "v35.0.3",
@@ -55,7 +58,9 @@
       "tag": "v35.0.4",
       "result": "initial=201 update=403; DB token=token-one permissions=1",
       "exit_code": 0
-    }
+    },
+    "result": "result.json",
+    "job": "job.json"
   },
   "reachability": "Public OCM /ocm/shares; recipient must exist and attacker must know the existing federated calendar URL. PoC disables OCM signing; a signed attacker can use the normal path.",
   "impact": "Federated calendar share takeover: attacker-chosen bearer token and local permission mask; read-only can become read/write in the victim's entity. Not RCE.",
@@ -70,11 +75,11 @@
   "vulnz": {
     "signal_id": 247,
     "stealth_signal": true,
-    "diff_verdict": "SECURITY_LIKELY",
-    "vuln_class": "authz_or_access_control",
+    "diff_verdict": "SECURITY_CONFIRMED",
+    "vuln_class": "auth_bypass",
     "disclosure_links": [],
     "fetched_at": "2026-12-14T02:40:00Z",
-    "note": "Reworked vulnz feed still marks signal 247 as [stealth-sec-diff] with stealth_signal=true and no disclosure links; no CVE/GHSA found independently."
+    "note": "vulnz feed marks signal 247 as MULTI_BRANCH/STEALTH; diff verdict SECURITY_CONFIRMED by agent:diff-analyst. No CVE/GHSA found independently."
   },
   "poc_id": "vulnz-247"
 }
