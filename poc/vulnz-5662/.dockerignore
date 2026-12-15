@@ -1,0 +1,9 @@
+# Build context hygiene: the image only needs harness/.
+expected/
+result.json
+job.json
+poc.json
+x_post.txt
+README.md
+analysis.md
+fix-auth-callout.patch

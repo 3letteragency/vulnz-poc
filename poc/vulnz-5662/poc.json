@@ -1,0 +1,152 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-5662",
+  "name": "NATS operator-mode auth callout delegates an unvalidated sentinel JWT",
+  "signal_id": 5662,
+  "signal_uid": "multibranch:nats-io/nats-server:2026-12-15",
+  "signal_url": "https://vulnz.watch/v/5662",
+  "signal_kind": "MULTI_BRANCH",
+  "signal_primary_cve": null,
+  "origin_signal_id": 5662,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "stealth",
+    "reason": "MULTI_BRANCH stealth signal with an agent:diff-analyst SECURITY_CONFIRMED verdict; no CVE or advisory assigned"
+  },
+  "revision": 3,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": null,
+  "cves": [],
+  "product": {
+    "vendor": "NATS (CNCF)",
+    "name": "nats-server (operator mode + account auth callout)",
+    "vulnerable": [
+      "v2.14.10 (tested build)",
+      "v2.15.3 (same code path; not exercised)"
+    ],
+    "fixed": [
+      "v2.14.11 (tested build)",
+      "v2.15.4 (same fix; not exercised)"
+    ],
+    "notes": "Fix commit 06187b975febc709f640318e219fc4d0ab8dbaba is cherry-picked to both the 2.14 and 2.15 release branches; the PoC exercises the 2.14 pair."
+  },
+  "bug_class": "improper authentication delegation: an unvalidated sentinel JWT reaches the operator-mode auth callout and the client's JWT + cleartext credentials are published in the global account (CWE-287-adjacent, CWE-522)",
+  "impact": {
+    "type": "Operator-mode auth callout is invoked for a sentinel JWT that failed local authentication (nonce signature mismatch). The server publishes $SYS.REQ.USER.AUTH in the global account $G with the client-supplied JWT, username, cleartext password, nonce and signature, and holds the connection for authorization.timeout (2s) per attempt. Fixed v2.14.11 rejects the invalid sentinel before any delegation. No end-to-end account takeover was observed with this topology: the AUTH-account callout service never receives the forged request, so the client is still rejected.",
+    "auth": "none (pre-authentication; the client needs a structurally valid sentinel JWT issued by the callout account but cannot sign the server nonce)",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "v2.14.10, operator mode + AUTH account external authorization: client presents a sentinel user JWT issued by AUTH but signs the nonce with a different key. Server logs 'Signature not verified', then publishes a second $SYS.REQ.USER.AUTH request in account $G (callout_publishes 1 -> 2) whose decoded payload carries the client JWT subject and cleartext password 'not-the-owner', waits 'Authorization callout response not received in time on account \"$G\"' (~2000 ms), and rejects with -ERR 'Authorization Violation'. The AUTH-account callout service receives 0 requests for this client.",
+    "fixed": "v2.14.11, same topology and inputs: 'Signature not verified' then immediate -ERR 'Authorization Violation' (~2 ms), no second $SYS.REQ.USER.AUTH publish, no callout-timeout log line. Controls on both builds: valid APP user JWT connects + echoes; valid sentinel is delegated once to the callout and the client is placed into APP (APP monitor receives the message); a no-JWT client is rejected with 0 callout requests.",
+    "sanitizer": null,
+    "checked_at": "2026-12-15T17:32:58Z",
+    "verifier": "verify.sh",
+    "result_sha256": "36da058218ff54f648aae37a9cd66d307f3cf4de315374c3cd778212bc106366",
+    "evidence_digest": "sha256:d3d18683eb31f4e09d8e69c3471cec3c40212fa4bf7ac052f66bb9186826812b",
+    "attestation": "Developer-run attestation for revision 3. Canonical run: ./verify.sh from the shipped directory at 2026-12-15T17:32:58Z, exit 0, 14/14 checks, result.json sha256 36da058218ff54f648aae37a9cd66d307f3cf4de315374c3cd778212bc106366. Revisions 1-2 were reproduced by the host verifier with the same 14/14 checks and the same evidence_digest; revision 3 only renames the expected evidence captures from *.log to *.txt (repo .gitignore is '**/*.log' and backfill/publish.py drops '*.log'), updates the README layout, and removes a duplicated job checkpoint. No harness, Dockerfile or trigger change. evidence_digest covers only normalized observations (connection booleans, callout request counts, forged-request log flags, callout-timeout account, latency bucket), not verified_at, absolute latencies, timestamps, PIDs or ports. verify.sh rebuilds the pinned binaries from tags (commit SHAs asserted), runs both servers under --network=none, and fails unless every check passes. These are developer cross-checks, NOT an independent verifier attestation: the verifier must reproduce the run.",
+    "independent_runs": [
+      {
+        "by": "developer",
+        "kind": "clean container run 1 (image rebuilt, --network=none)",
+        "at": "2026-12-15T17:10:55Z",
+        "result": "exit 0; vulnerable 2003 ms / 2 callout publishes / forged request in $G; fixed 1 ms / 1 callout publish"
+      },
+      {
+        "by": "developer",
+        "kind": "clean container run 2 (same image)",
+        "at": "2026-12-15T17:10:58Z",
+        "result": "exit 0; identical normalized observations"
+      },
+      {
+        "by": "developer",
+        "kind": "clean container run 3 (same image)",
+        "at": "2026-12-15T17:11:01Z",
+        "result": "exit 0; identical normalized observations"
+      },
+      {
+        "by": "developer",
+        "kind": "canonical ./verify.sh run",
+        "at": "2026-12-15T17:11:22Z",
+        "result": "exit 0, 14/14 checks, evidence_digest sha256:d3d18683eb31f4e09d8e69c3471cec3c40212fa4bf7ac052f66bb9186826812b"
+      },
+      {
+        "by": "developer",
+        "kind": "canonical ./verify.sh run (revision 2, builder digest pinned)",
+        "at": "2026-12-15T17:17:37Z",
+        "result": "exit 0, 14/14 checks, evidence_digest sha256:d3d18683eb31f4e09d8e69c3471cec3c40212fa4bf7ac052f66bb9186826812b"
+      },
+      {
+        "by": "developer",
+        "kind": "canonical ./verify.sh run (revision 3, expected evidence renamed to .txt)",
+        "at": "2026-12-15T17:32:58Z",
+        "result": "exit 0, 14/14 checks, evidence_digest sha256:d3d18683eb31f4e09d8e69c3471cec3c40212fa4bf7ac052f66bb9186826812b"
+      }
+    ],
+    "verifier_note": "verify.sh builds vulnz-5662-poc:local from the Dockerfile, runs it with --network=none --cap-drop=ALL --security-opt=no-new-privileges --pids-limit=256 --memory=1g, parses the harness [obs] JSON from the container stdout, writes result.json and exits nonzero unless pass=true. No host mounts and no published ports are used."
+  },
+  "artifact": {
+    "path": "poc/vulnz-5662",
+    "build": "docker build -t vulnz-5662-poc:local . (done by verify.sh)",
+    "run": "./verify.sh",
+    "source_commit": "a74c7d07bb87915a19695c95d59ed32c34690a0c",
+    "image": "vulnz-5662-poc:local (scratch runtime, built by verify.sh; builder golang:1.27-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f, pinned in the Dockerfile)",
+    "image_digest": null,
+    "result": "result.json"
+  },
+  "provenance": {
+    "source": "https://github.com/nats-io/nats-server/releases/tag/v2.14.11",
+    "fix_commit": "06187b975febc709f640318e219fc4d0ab8dbaba",
+    "retrieved_at": "2026-12-15T16:56:00Z",
+    "vulnerable_commit": "d3b938b8e7045e2fba2d218eb14118ebf2e4e9dc (v2.14.10)",
+    "fixed_commit": "a74c7d07bb87915a19695c95d59ed32c34690a0c (v2.14.11)",
+    "compare_urls": {
+      "2.14": "https://github.com/nats-io/nats-server/compare/v2.14.10...v2.14.11",
+      "2.15": "https://github.com/nats-io/nats-server/compare/v2.15.3...v2.15.4"
+    },
+    "release_note": "Invalid sentinel JWTs in operator mode are now rejected before the auth callout, and authentication error events use the account from the JWT",
+    "upstream_test": "server/auth_callout_test.go: TestAuthCalloutOperatorModeInvalidSentinelDoesNotCallout",
+    "license": "Apache-2.0 (nats-server, nats.go, nats-io/jwt, nkeys)",
+    "fix_patch": "fix-auth-callout.patch (applies cleanly to v2.14.10)"
+  },
+  "safety": {
+    "network": "none",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "One container, --network=none, loopback only; both nats-server instances bind 127.0.0.1:14222 sequentially and are stopped by the harness. No published ports, no host mounts, no volumes, no secrets: operator/account/user nkeys are derived from fixed SHA-256 labels and the callout password is a throwaway test string. Runtime image is scratch (static binaries, no shell). The build stage pulls the pinned nats-server tags and Go modules over the network; run time has none."
+  },
+  "public_alternatives": [
+    {
+      "url": "https://github.com/nats-io/nats-server/commit/06187b975febc709f640318e219fc4d0ab8dbaba",
+      "source": "github",
+      "commit": "06187b975febc709f640318e219fc4d0ab8dbaba",
+      "license": "Apache-2.0",
+      "checked_at": "2026-12-15",
+      "verdict": "upstream fix, not a public exploit",
+      "notes": "Fix commit: adds the pre-delegation 'juc != nil && !authorized' guard in server/auth.go and the operator-mode external-authorization account guard in server/auth_callout.go, plus TestAuthCalloutOperatorModeInvalidSentinelDoesNotCallout. Cherry-picked to the 2.14 and 2.15 branches; fix-auth-callout.patch applies cleanly to v2.14.10."
+    },
+    {
+      "url": "https://github.com/nats-io/nats-server/issues/7073",
+      "source": "github",
+      "issue": 7073,
+      "license": "Apache-2.0",
+      "checked_at": "2026-12-15",
+      "verdict": "related earlier report, no PoC code",
+      "notes": "Describes the same symptom ('auth callout request goes to $G') for the server-side default_sentinel variant, fixed separately by PR 7074 in 2025. Confirms the wrong-account delegation is a known defect class; contains no exploit code."
+    },
+    {
+      "url": "https://github.com/nats-io/nats-server/pull/8024",
+      "source": "github",
+      "pull_request": 8024,
+      "license": "Apache-2.0",
+      "checked_at": "2026-12-15",
+      "verdict": "documentation/test material, not an exploit",
+      "notes": "Explains the operator-mode sentinel vs nkey nonce-challenge flow; used only to validate the harness topology. No exploit code."
+    }
+  ],
+  "brand": "vulnz.watch",
+  "x_post": "NATS 2.14.10: a sentinel JWT with a bad nonce sig is still delegated to the auth callout; $SYS.REQ.USER.AUTH with the client JWT + cleartext password lands in $G (2s hold). 2.14.11 rejects pre-callout. No CVE; behavioral PoC."
+}

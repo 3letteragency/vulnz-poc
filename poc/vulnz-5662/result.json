@@ -1,0 +1,88 @@
+{
+  "poc_id": "vulnz-5662",
+  "verifier": "verify.sh",
+  "vulnerable": {
+    "version": "v2.14.10",
+    "observation": "forged sentinel rejected after 2003 ms; server published 2 $SYS.REQ.USER.AUTH requests (one in account $G) carrying the client JWT and cleartext credentials"
+  },
+  "fixed": {
+    "version": "v2.14.11",
+    "observation": "forged sentinel rejected after 2 ms; 1 $SYS.REQ.USER.AUTH request(s), all from the valid-sentinel control"
+  },
+  "checks": [
+    {
+      "name": "vulnerable: APP user JWT connects and echoes",
+      "status": "pass",
+      "detail": "connected=True echo=True error=''"
+    },
+    {
+      "name": "fixed: APP user JWT connects and echoes",
+      "status": "pass",
+      "detail": "connected=True echo=True error=''"
+    },
+    {
+      "name": "vulnerable: valid sentinel -> callout -> APP placement",
+      "status": "pass",
+      "detail": "connected=True echo=True callout_requests=1 app_monitor_messages=1"
+    },
+    {
+      "name": "fixed: valid sentinel -> callout -> APP placement",
+      "status": "pass",
+      "detail": "connected=True echo=True callout_requests=1 app_monitor_messages=1"
+    },
+    {
+      "name": "vulnerable: no-JWT client rejected without callout",
+      "status": "pass",
+      "detail": "connected=False callout_requests=0 error='nats: Authorization Violation'"
+    },
+    {
+      "name": "fixed: no-JWT client rejected without callout",
+      "status": "pass",
+      "detail": "connected=False callout_requests=0 error='nats: Authorization Violation'"
+    },
+    {
+      "name": "vulnerable: sentinel nonce signature rejected locally",
+      "status": "pass",
+      "detail": "signature_not_verified=True"
+    },
+    {
+      "name": "fixed: sentinel nonce signature rejected locally",
+      "status": "pass",
+      "detail": "signature_not_verified=True"
+    },
+    {
+      "name": "vulnerable: forged sentinel delegated to the auth callout",
+      "status": "pass",
+      "detail": "connected=False latency_ms=2003 forged_request_published=True forged_request_sentinel=True callout_timeout_account='$G' callout_service_requests=0"
+    },
+    {
+      "name": "vulnerable: forged sentinel adds an auth callout request",
+      "status": "pass",
+      "detail": "callout_request_count=2"
+    },
+    {
+      "name": "fixed: forged sentinel rejected before the auth callout",
+      "status": "pass",
+      "detail": "connected=False latency_ms=2 forged_request_published=False callout_request_count=1 callout_timeout_account=''"
+    },
+    {
+      "name": "delta: vulnerable holds the connection for the callout timeout",
+      "status": "pass",
+      "detail": "vulnerable_latency_ms=2003 fixed_latency_ms=2"
+    },
+    {
+      "name": "vulnerable: callout service only saw the valid sentinel",
+      "status": "pass",
+      "detail": "callout_requests=1"
+    },
+    {
+      "name": "fixed: callout service only saw the valid sentinel",
+      "status": "pass",
+      "detail": "callout_requests=1"
+    }
+  ],
+  "pass": true,
+  "test_rc": 0,
+  "evidence_digest": "sha256:d3d18683eb31f4e09d8e69c3471cec3c40212fa4bf7ac052f66bb9186826812b",
+  "verified_at": "2026-12-15T17:32:58Z"
+}

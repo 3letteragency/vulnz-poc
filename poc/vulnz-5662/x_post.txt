@@ -1,0 +1,1 @@
+NATS 2.14.10: a sentinel JWT with a bad nonce sig is still delegated to the auth callout; $SYS.REQ.USER.AUTH with the client JWT + cleartext password lands in $G (2s hold). 2.14.11 rejects pre-callout. No CVE; behavioral PoC.
