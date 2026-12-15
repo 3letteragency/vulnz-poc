@@ -1,0 +1,203 @@
+--- a/apps/emqx_auth/src/emqx_authn/emqx_authn_utils.erl
++++ b/apps/emqx_auth/src/emqx_authn/emqx_authn_utils.erl
+@@ -12,6 +12,8 @@
+     update_resource/5,
+     init_state/2,
+     cleanup_resource_config/2,
++    authenticate_scram/5,
++    check_authn_username/3,
+     check_password_from_selected_map/3,
+     parse_deep/1,
+     parse_str/1,
+@@ -38,6 +40,41 @@
+ %% APIs
+ %%--------------------------------------------------------------------
+ 
++authenticate_scram(
++    #{auth_method := Method, auth_data := Data, auth_cache := Cache} = Credential,
++    Config,
++    RetrieveFun,
++    OnErrFun,
++    ResultKeys
++) ->
++    Retrieve = fun(Username) ->
++        case RetrieveFun(Username) of
++            {ok, UserInfo} -> {ok, UserInfo#{scram_username => Username}};
++            Error -> Error
++        end
++    end,
++    case
++        emqx_utils_scram:authenticate(Method, Data, Cache, Config, Retrieve, OnErrFun, ResultKeys)
++    of
++        {ok, _, _} = Success ->
++            check_authn_username(Credential, maps:get(scram_username, Cache, undefined), Success);
++        Other ->
++            Other
++    end;
++authenticate_scram(_Credential, _Config, _RetrieveFun, _OnErrFun, _ResultKeys) ->
++    ignore.
++
++-spec check_authn_username(map(), binary() | undefined, Success) ->
++    Success | {error, enhanced_auth_username_mismatch}
++when
++    Success :: {ok, map(), binary()}.
++check_authn_username(#{username := Name}, Name, Success) when
++    is_binary(Name), Name =/= <<>>
++->
++    Success;
++check_authn_username(_Credential, _Name, _Success) ->
++    {error, enhanced_auth_username_mismatch}.
++
+ create_resource(Module, ResourceConfig, #{resource_id := ResourceId} = State, Mechanism, Backend) ->
+     maybe
+         OwnerId = owner_id(Mechanism, Backend),
+--- a/apps/emqx_auth_http/src/emqx_authn_scram_restapi.erl
++++ b/apps/emqx_auth_http/src/emqx_authn_scram_restapi.erl
+@@ -69,27 +69,18 @@
+         {ok, State}
+     end.
+ 
+-authenticate(
+-    #{
+-        auth_method := AuthMethod,
+-        auth_data := AuthData,
+-        auth_cache := AuthCache
+-    } = Credential,
+-    State
+-) ->
++authenticate(Credential, State) ->
+     RetrieveFun = fun(Username) ->
+-        retrieve(Username, Credential, State)
++        retrieve(Credential#{username => Username}, State)
+     end,
+     OnErrFun = fun(Msg, Reason) ->
+         ?TRACE_AUTHN_PROVIDER(Msg, #{
+             reason => Reason
+         })
+     end,
+-    emqx_utils_scram:authenticate(
+-        AuthMethod, AuthData, AuthCache, State, RetrieveFun, OnErrFun, ?AUTHN_DATA_FIELDS
+-    );
+-authenticate(_Credential, _State) ->
+-    ignore.
++    emqx_authn_utils:authenticate_scram(
++        Credential, State, RetrieveFun, OnErrFun, ?AUTHN_DATA_FIELDS
++    ).
+ 
+ destroy(#{resource_id := ResourceId}) ->
+     _ = emqx_resource:remove_local(ResourceId),
+@@ -100,7 +91,6 @@
+ %%--------------------------------------------------------------------
+ 
+ retrieve(
+-    Username,
+     Credential,
+     #{
+         resource_id := ResourceId,
+@@ -109,7 +99,7 @@
+         cache_key_template := CacheKeyTemplate
+     } = State
+ ) ->
+-    case emqx_authn_http:generate_request(Credential#{username := Username}, State) of
++    case emqx_authn_http:generate_request(Credential, State) of
+         {ok, Request} ->
+             CacheKey = emqx_auth_template:cache_key(Credential, CacheKeyTemplate),
+             Response = emqx_authn_utils:cached_simple_sync_query(
+--- a/apps/emqx_auth_kerberos/src/emqx_authn_kerberos.erl
++++ b/apps/emqx_auth_kerberos/src/emqx_authn_kerberos.erl
+@@ -60,16 +60,16 @@
+         auth_method := ?AUTHN_METHOD,
+         auth_data := AuthData,
+         auth_cache := AuthCache
+-    },
++    } = Credential,
+     #{principal := Principal}
+ ) when AuthData =/= undefined ->
+     case AuthCache of
+         #{sasl_conn := SaslConn} ->
+-            auth_continue(SaslConn, AuthData);
++            auth_continue(SaslConn, AuthData, Credential);
+         _ ->
+             case auth_new(Principal) of
+                 {ok, SaslConn} ->
+-                    auth_begin(SaslConn, AuthData);
++                    auth_begin(SaslConn, AuthData, Credential);
+                 Error ->
+                     Error
+             end
+@@ -90,7 +90,7 @@
+ 
+ auth_new(Principal) ->
+     ServerFQDN = get_server_fqdn(Principal),
+-    case sasl_auth:server_new(?SERVICE, Principal, ServerFQDN) of
++    case sasl_auth:server_new(?SERVICE, Principal, ServerFQDN, #{return_username => true}) of
+         {ok, SaslConn} ->
+             {ok, SaslConn};
+         Error ->
+@@ -101,13 +101,13 @@
+             {error, not_authorized}
+     end.
+ 
+-auth_begin(SaslConn, ClientToken) ->
++auth_begin(SaslConn, ClientToken, Credential) ->
+     case sasl_auth:server_start(SaslConn, ClientToken) of
+         {ok, {sasl_continue, ServerToken}} ->
+             {continue, ServerToken, #{sasl_conn => SaslConn}};
+-        {ok, {sasl_ok, ServerToken}} ->
++        {ok, {sasl_ok, ServerToken, Username}} ->
+             sasl_auth:server_done(SaslConn),
+-            {ok, #{}, ServerToken};
++            emqx_authn_utils:check_authn_username(Credential, Username, {ok, #{}, ServerToken});
+         Reason ->
+             ?TRACE_AUTHN_PROVIDER("sasl_kerberos_start_failed", #{
+                 reason => Reason,
+@@ -117,13 +117,13 @@
+             {error, not_authorized}
+     end.
+ 
+-auth_continue(SaslConn, ClientToken) ->
++auth_continue(SaslConn, ClientToken, Credential) ->
+     case sasl_auth:server_step(SaslConn, ClientToken) of
+         {ok, {sasl_continue, ServerToken}} ->
+             {continue, ServerToken, #{sasl_conn => SaslConn}};
+-        {ok, {sasl_ok, ServerToken}} ->
++        {ok, {sasl_ok, ServerToken, Username}} ->
+             sasl_auth:server_done(SaslConn),
+-            {ok, #{}, ServerToken};
++            emqx_authn_utils:check_authn_username(Credential, Username, {ok, #{}, ServerToken});
+         Reason ->
+             ?TRACE_AUTHN_PROVIDER("sasl_kerberos_step_failed", #{
+                 reason => Reason,
+--- a/apps/emqx_auth_mnesia/src/emqx_authn_scram_mnesia.erl
++++ b/apps/emqx_auth_mnesia/src/emqx_authn_scram_mnesia.erl
+@@ -136,14 +136,7 @@
+ update(Config, #{user_group := ID}) ->
+     create(ID, Config).
+ 
+-authenticate(
+-    #{
+-        auth_method := AuthMethod,
+-        auth_data := AuthData,
+-        auth_cache := AuthCache
+-    } = Credential,
+-    State
+-) ->
++authenticate(Credential, State) ->
+     Namespace = get_namespace(Credential),
+     RetrieveFun = fun(Username) ->
+         retrieve(Namespace, Username, State)
+@@ -153,11 +146,9 @@
+             reason => Reason
+         })
+     end,
+-    emqx_utils_scram:authenticate(
+-        AuthMethod, AuthData, AuthCache, State, RetrieveFun, OnErrFun, [is_superuser]
+-    );
+-authenticate(_Credential, _State) ->
+-    ignore.
++    emqx_authn_utils:authenticate_scram(
++        Credential, State, RetrieveFun, OnErrFun, [is_superuser]
++    ).
+ 
+ destroy(#{user_group := UserGroup}) ->
+     trans(fun ?MODULE:do_destroy/1, [UserGroup]).

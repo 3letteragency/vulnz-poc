@@ -1,0 +1,84 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-985",
+  "signal_id": 985,
+  "signal_uid": "multibranch:emqx/emqx:2026-12-11",
+  "signal_url": "https://vulnz.watch/v/985",
+  "revision": 2,
+  "repo": "emqx/emqx",
+  "observed_at": "2026-12-11T14:43:47Z",
+  "stealth": {
+    "no_cve": true,
+    "no_ghsa": true,
+    "no_vendor_advisory": true,
+    "disclosed": false,
+    "cve": null,
+    "advisory": null,
+    "cve_discovered_via": null,
+    "verified_sources": [
+      "https://github.com/emqx/emqx/compare/6.1.5...6.1.6",
+      "https://github.com/emqx/emqx/commit/3b97d72bc41dd363a7c939aad8e8760b0f2db685",
+      "https://github.com/emqx/emqx/commit/a76090f0143db6830be4c7ebfc776518ad3d642d",
+      "https://github.com/emqx/emqx/commit/357087048641e9a652806b275cb19f0968cbb9f9",
+      "https://github.com/emqx/emqx/pull/20395",
+      "https://github.com/emqx/emqx/releases/tag/6.1.6",
+      "https://api.github.com/repos/emqx/emqx/security-advisories",
+      "https://raw.githubusercontent.com/emqx/emqx/6.1.6/changes/ee/fix-20395.en.md"
+    ],
+    "note": "No CVE or GHSA matches this change. The 6.1.6 upgrade note and changes/ee/fix-20395.en.md document the SCRAM/Kerberos identity-binding change (PR #20395); it is a security hardening fix without a CVE."
+  },
+  "patch": {
+    "vulnerable_tags": [
+      "6.1.5",
+      "6.2.3"
+    ],
+    "fixed_tags": [
+      "6.1.6",
+      "6.2.4"
+    ],
+    "fix_commit": "357087048641e9a652806b275cb19f0968cbb9f9",
+    "fix_subject": "fix(authn): match enhanced authentication against the MQTT session username",
+    "fix_commits": [
+      "3b97d72bc41dd363a7c939aad8e8760b0f2db685",
+      "a76090f0143db6830be4c7ebfc776518ad3d642d",
+      "357087048641e9a652806b275cb19f0968cbb9f9"
+    ],
+    "component": "apps/emqx_auth/src/emqx_authn/emqx_authn_utils.erl",
+    "bug_class": "authentication-bypass",
+    "weakness": [
+      "CWE-287",
+      "CWE-290"
+    ],
+    "root_cause": "The 6.1.5 SCRAM providers (built-in database and HTTP) call emqx_utils_scram:authenticate/7 and return its {ok, Info, ServerFinal} unchanged; the Kerberos provider returns {ok, #{}, ServerToken} and ignores the client principal. None of them compare the SASL identity with the MQTT session username. emqx_channel:merge_auth_result/2 therefore keeps the CONNECT username, so a client holding a valid low-privilege SCRAM/Kerberos credential can select a different session username. 6.1.6 wraps the retrieve callback, records scram_username, and calls check_authn_username/3 (or uses sasl_auth return_username for Kerberos) before returning success."
+  },
+  "poc": {
+    "status": "confirmed",
+    "artifact": "poc/vulnz-985",
+    "revision": 2,
+    "build": "docker build -t vulnz-985-emqx-scram:local .",
+    "trigger": "MQTT 5 enhanced auth: session username=admin with Authentication-Method=SCRAM-SHA-256 and a client-first message for scram-user, then complete the SCRAM proof with scram-user's password. The harness runs the real sasl_auth_scram exchange through the 6.1.5 helper path (emqx_utils_scram:authenticate/7) and the 6.1.6 authenticate_scram/5 path; emqx_authn_scram_mnesia:authenticate/2 and a live broker are not run.",
+    "result": "result.json",
+    "job": "job.json",
+    "vulnerable": {
+      "tag": "6.1.5",
+      "result": "mismatch: authenticated; empty CONNECT username: authenticated; matching username and wrong password behave correctly",
+      "exit_code": 0
+    },
+    "fixed": {
+      "tag": "6.1.6",
+      "result": "mismatch: {error, enhanced_auth_username_mismatch}; empty CONNECT username: same; matching username and wrong password behave correctly",
+      "exit_code": 0
+    }
+  },
+  "reachability": "Any MQTT 5 listener with an enhanced-authentication provider configured: SCRAM-SHA-256/512 against the built-in database or an HTTP SCRAM backend, or Kerberos GSSAPI. The attacker needs one valid credential they control. Stock password-file/HTTP-password/JWT-only deployments do not use this path.",
+  "impact": "Authentication bypass / username impersonation. The broker records and authorizes the attacker-selected MQTT username while the SCRAM/Kerberos exchange proved a different identity. Topic ACLs and management/event attribution follow the claimed name; with peer_cert_as_username a certificate-mapped name can be spoofed. No RCE is claimed.",
+  "exploitability": "High where enhanced auth is enabled and low-privilege accounts exist: the attack is a normal SCRAM login with a changed CONNECT username and needs no memory corruption or race. The is_superuser flag still comes from the attacker's own user record, so the direct gain is identity/ACL impersonation rather than superuser escalation.",
+  "confidence": "high",
+  "x_post": "EMQX 6.1.5/6.2.3: SCRAM and Kerberos enhanced auth proves one identity but the MQTT session keeps the CONNECT username, so a low-priv user can claim another name. Fixed in 6.1.6/6.2.4 via check_authn_username. Provider-level PoC.",
+  "limitations": [
+    "Provider-boundary reproduction: the 6.1.5 helper path and the 6.1.6 authenticate_scram/5 path are executed; emqx_authn_scram_mnesia:authenticate/2, the channel-side merge and a live broker are cited from source but not executed.",
+    "The Kerberos branch is analysed, not exercised (no live KDC/keytab in the offline container).",
+    "SCRAM nonces/salts are random per run; result.json hashes normalized outcomes, not wire bytes.",
+    "No topic-level ACL abuse is demonstrated; the PoC stops at the authentication decision."
+  ]
+}

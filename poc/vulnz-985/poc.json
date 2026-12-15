@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-985",
+  "name": "EMQX enhanced-authentication username binding bypass (SCRAM/Kerberos)",
+  "signal_id": 985,
+  "signal_uid": "multibranch:emqx/emqx:2026-12-11",
+  "signal_url": "https://vulnz.watch/v/985",
+  "signal_kind": "MULTI_BRANCH",
+  "signal_primary_cve": null,
+  "origin_signal_id": 985,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "stealth",
+    "reason": "MULTI_BRANCH security diff, no CVE/GHSA in the signal; diff-analyst verdict SECURITY_CONFIRMED auth_bypass."
+  },
+  "revision": 2,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": null,
+  "cves": [],
+  "product": {
+    "vendor": "EMQ",
+    "name": "EMQX (MQTT 5 enhanced authentication: SCRAM and Kerberos)",
+    "vulnerable": [
+      "6.1.5",
+      "6.2.3"
+    ],
+    "fixed": [
+      "6.1.6",
+      "6.2.4"
+    ]
+  },
+  "bug_class": "authentication-bypass",
+  "impact": {
+    "type": "username impersonation: a valid SCRAM or Kerberos credential authenticates a different MQTT session username",
+    "auth": "one valid low-privilege SCRAM/Kerberos credential; enhanced-auth provider must be configured",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "6.1.5 helper path called by the SCRAM providers (emqx_utils_scram:authenticate/7): SCRAM identity scram-user with session username admin or an empty username returns authenticated; emqx_authn_scram_mnesia:authenticate/2 and a live broker are not run",
+    "fixed": "6.1.6 authenticate_scram/5 path (emqx_authn_utils): the same exchanges return {error, enhanced_auth_username_mismatch}; emqx_authn_scram_mnesia:authenticate/2 and a live broker are not run",
+    "sanitizer": null,
+    "checked_at": "2026-12-15T13:41:40Z",
+    "verifier": "verify.sh",
+    "attestation": "evidence_digest=sha256:904a98c05549c44b975ffc269e0fe01148f610c311730c7e16f92a74e59bc2f6"
+  },
+  "artifact": {
+    "path": "poc/vulnz-985",
+    "build": "docker build -t vulnz-985-emqx-scram:local .",
+    "run": "./verify.sh",
+    "source_commit": "e9ad255d127fb2cdef2a092e52963e2ef56e108e",
+    "image": null,
+    "image_digest": null,
+    "result": "result.json"
+  },
+  "provenance": {
+    "source": "https://github.com/emqx/emqx/compare/6.1.5...6.1.6",
+    "fix_commit": "357087048641e9a652806b275cb19f0968cbb9f9",
+    "fix_commits": [
+      "3b97d72bc41dd363a7c939aad8e8760b0f2db685",
+      "a76090f0143db6830be4c7ebfc776518ad3d642d",
+      "357087048641e9a652806b275cb19f0968cbb9f9"
+    ],
+    "fixed_commit": "5e28aa4b47373d6995efb3aed727ce8c4b268f6b",
+    "retrieved_at": "2026-12-15T13:27:00Z"
+  },
+  "safety": {
+    "network": "none",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "Single Erlang container compiled from pinned upstream sources; run with --network none --read-only --cap-drop=ALL --security-opt=no-new-privileges --pids-limit=256 --memory=1g --cpus=1. Test credential is generated inside the container."
+  },
+  "public_alternatives": [
+    {
+      "url": "https://github.com/emqx/emqx/commit/357087048641e9a652806b275cb19f0968cbb9f9",
+      "verdict": "upstream-fix",
+      "license": "Apache-2.0",
+      "commit": "357087048641e9a652806b275cb19f0968cbb9f9",
+      "checked_at": "2026-12-15T13:42:45Z",
+      "notes": "Final commit of the fix series: match enhanced authentication against the MQTT session username."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/emqx/emqx/6.1.6/apps/emqx_auth_http/test/emqx_authn_scram_restapi_SUITE.erl",
+      "verdict": "upstream-regression-test",
+      "license": "Apache-2.0",
+      "commit": "5e28aa4b47373d6995efb3aed727ce8c4b268f6b",
+      "checked_at": "2026-12-15T13:42:45Z",
+      "notes": "t_authenticate_username_mismatch drives the same mismatch through a live broker with emqtt custom_auth_callbacks. No standalone public exploit was found; the upstream test is the authoritative reproduction."
+    }
+  ],
+  "brand": "vulnz.watch",
+  "x_post": "EMQX 6.1.5/6.2.3: SCRAM and Kerberos enhanced auth proves one identity but the MQTT session keeps the CONNECT username, so a low-priv user can claim another name. Fixed in 6.1.6/6.2.4 via check_authn_username. Provider-level PoC."
+}
