@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-15T13:00:22.145681475Z",
+  "generated_at": "2026-12-15T13:24:53.647212591Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -51,6 +51,23 @@
       "verified_at": "2026-12-14T21:05:18Z",
       "vulnerable": "35.0.3: initial=201 update=201; DB token=attacker-token permissions=15",
       "fixed": "35.0.4: initial=201 update=403; DB token=token-one permissions=1",
+      "visibility": "public"
+    },
+    {
+      "poc_id": "vulnz-350",
+      "signal_id": 350,
+      "signal_uid": "multibranch:clickhouse/clickhouse:2026-12-13",
+      "revision": 2,
+      "status": "verified",
+      "path": "poc/vulnz-350",
+      "path_commit": "630c5ef63f8b9b7bf8176433668d259267da053f",
+      "verified_commit": "630c5ef63f8b9b7bf8176433668d259267da053f",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/630c5ef63f8b9b7bf8176433668d259267da053f/poc/vulnz-350",
+      "attestation": null,
+      "verifier": "verify.sh",
+      "verified_at": "2026-12-15T13:19:16Z",
+      "vulnerable": "26.11.18.10: as poc_user (row policy USING id = 1) CREATE TABLE poc.copy_url AS poc.url_src returns HTTP 200 and the copy returns rows 1:alpha,2:TOPSECRET, the second hidden by the policy; the copy kept the URL engine credentials (the data endpoint requires basic auth)",
+      "fixed": "26.11.19.9: the same statement returns HTTP 403, Code 497 ACCESS_DENIED 'Cannot copy the credentials in the definition of poc.url_src because a row policy applies to it'; the copy does not exist; after DROP ROW POLICY the same copy succeeds (control)",
       "visibility": "public"
     },
     {
