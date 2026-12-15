@@ -1,0 +1,80 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-350",
+  "name": "ClickHouse CREATE TABLE AS row-policy bypass",
+  "signal_id": 350,
+  "signal_uid": "multibranch:clickhouse/clickhouse:2026-12-13",
+  "signal_url": "https://vulnz.watch/v/350",
+  "signal_kind": "MULTI_BRANCH",
+  "signal_primary_cve": null,
+  "origin_signal_id": 350,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "stealth",
+    "reason": "LIVE_STEALTH_HIGH_IMPACT multi-branch security patch; diff-analyst verdict SECURITY_CONFIRMED (auth_bypass) on InterpreterCreateQuery::setEngine / checkAccessToCopyMaskedDefinition"
+  },
+  "revision": 2,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": null,
+  "cves": [],
+  "product": {
+    "vendor": "ClickHouse",
+    "name": "ClickHouse server",
+    "vulnerable": [
+      "v26.11.18.10-stable"
+    ],
+    "fixed": [
+      "v26.11.19.9-stable"
+    ]
+  },
+  "bug_class": "auth_bypass (row-policy bypass via CREATE TABLE AS copying a masked definition)",
+  "impact": {
+    "type": "authorization bypass: rows hidden by a row policy on the source table are readable through CREATE TABLE dst AS src, which copies the credential-bearing engine definition and carries no row policy",
+    "auth": "authenticated user with SELECT, SHOW COLUMNS, CREATE TABLE on the source database and the source engine's grants (URL / TABLE ENGINE ON URL), subject to a restrictive row policy",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "26.11.18.10: as poc_user (row policy USING id = 1) CREATE TABLE poc.copy_url AS poc.url_src returns HTTP 200 and the copy returns rows 1:alpha,2:TOPSECRET, the second hidden by the policy; the copy kept the URL engine credentials (the data endpoint requires basic auth)",
+    "fixed": "26.11.19.9: the same statement returns HTTP 403, Code 497 ACCESS_DENIED 'Cannot copy the credentials in the definition of poc.url_src because a row policy applies to it'; the copy does not exist; after DROP ROW POLICY the same copy succeeds (control)",
+    "sanitizer": null,
+    "checked_at": "2026-12-15T13:19:16Z",
+    "verifier": "verify.sh",
+    "attestation": "developer-run (verify.sh, --network=none) + clean-copy re-run; evidence_digest sha256:e615e169c7d6e06740f1d4c0d095c9c67b6b07cd3079220a24f37ba78f437710",
+    "result_sha256": "65737ac03b5c6c09ded2ab49587943427a00df01086040b9dd1ac9de2444ff8c"
+  },
+  "artifact": {
+    "path": "poc/vulnz-350",
+    "build": "./verify.sh (docker build -t vulnz-350-poc:local .)",
+    "run": "./verify.sh --json",
+    "source_commit": "v26.11.19.9-stable (e94e5681115a4d41057560cfa5f8a1bbb3c5dc54)",
+    "image": "vulnz-350-poc:local",
+    "image_digest": null,
+    "result": "result.json"
+  },
+  "provenance": {
+    "source": "https://github.com/ClickHouse/ClickHouse (PR #140617; backports ef71915ef3ac on 26.11 and 4a4c866e7eea on 26.8; release assets clickhouse-common-static-26.11.18.10/26.11.19.9-amd64.tgz, sha256 verified)",
+    "fix_commit": "e94e5681115a4d41057560cfa5f8a1bbb3c5dc54",
+    "retrieved_at": "2026-12-15T13:10:00Z"
+  },
+  "safety": {
+    "network": "none",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "verify.sh runs the image with --network=none --cap-drop=ALL --security-opt=no-new-privileges; the server listens on 127.0.0.1 only and the local data endpoint accepts one throw-away basic-auth pair. No host network, no mounts, no secrets."
+  },
+  "public_alternatives": [
+    {
+      "url": "https://github.com/ClickHouse/ClickHouse/blob/v26.11.19.9-stable/tests/queries/0_stateless/06155_create_as_masked_definition_row_policy.sh",
+      "verdict": "upstream regression test, not a public exploit",
+      "notes": "ClickHouse, Apache-2.0, ships with the fix; same scenario with more cases (URL engine, table function, materialized view, TimeSeries, Alias row policies) but needs the full clickhouse-test harness and a TimeSeries-enabled server. This package is a reduced self-contained variant of its first cases.",
+      "commit": "e94e5681115a4d41057560cfa5f8a1bbb3c5dc54",
+      "license": "Apache-2.0",
+      "checked_at": "2026-12-15T13:10:00Z"
+    }
+  ],
+  "brand": "vulnz.watch",
+  "x_post": "ClickHouse row-policy bypass: a SELECT-row-policy user ran CREATE TABLE copy AS url_src, kept the engine credentials and read hidden rows. Fixed in 26.11.19.9/26.8.64.6; 26.9.55.4 (verified) and 26.10.30.10 (src) lack it."
+}

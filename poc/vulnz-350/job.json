@@ -1,0 +1,116 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-350",
+  "signal_id": 350,
+  "signal_uid": "multibranch:clickhouse/clickhouse:2026-12-13",
+  "tier": "LIVE_STEALTH_HIGH_IMPACT",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 2,
+  "agent": "poc-agent-1",
+  "lease_until": "2026-12-15T17:20:59Z",
+  "updated_at": "2026-12-15T13:24:44Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-15T13:02:00Z",
+      "result": "ok",
+      "notes": "diff-analyst verdict SECURITY_CONFIRMED (agent:diff-analyst); chose src/Interpreters/InterpreterCreateQuery.cpp checkAccessToCopyMaskedDefinition / setEngine (auth_bypass, row-policy bypass); upstream PR #140617, backport e94e5681115a4d41057560cfa5f8a1bbb3c5dc54; vulnerable v26.11.18.10-stable, fixed v26.11.19.9-stable; patch applies cleanly to the 26.11.18.10 files"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-15T13:07:00Z",
+      "result": "ok",
+      "notes": "official clickhouse-common-static tarballs pinned by tag and sha256 (73f81569.../6958dc67...); image vulnz-350-poc:local built, ~1.6 GB (two 730 MB server binaries)"
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-15T13:03:00Z",
+      "result": "ok",
+      "notes": "26.11.18.10: poc_user (row policy USING id = 1) CREATE TABLE poc.copy_url AS poc.url_src -\u003e 200; SELECT from the copy -\u003e 1:alpha,2:TOPSECRET; credentials copied (data endpoint requires basic auth)"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-15T13:03:00Z",
+      "result": "ok",
+      "notes": "26.11.19.9: same statement -\u003e HTTP 403 Code 497 ACCESS_DENIED 'because a row policy applies to it'; copy absent; control copy after DROP ROW POLICY succeeds"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T13:13:00Z",
+      "result": "ok",
+      "notes": "README.md, analysis.md, Dockerfile, verify.sh, poc.py, fix-create-as-masked-definition.patch, expected/, poc.json, result.json"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T13:12:40Z",
+      "result": "ok",
+      "notes": "./verify.sh rc=0, 10/10 checks pass, result.json sha256 6426033f... frozen in poc.json/job.json, evidence_digest sha256:e615e169... identical on host, in-place container and clean-copy container runs"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T13:13:34Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T13:13:49Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=3059c3ed3784 evidence_digest=sha256:e615e169c7d6e06740f1d4c0d095c9c67b6b07cd3079220a24f37ba78f437710 (shipped result.json preserved)"
+    },
+    {
+      "step": "review",
+      "at": "2026-12-15T13:18:13Z",
+      "result": "fail",
+      "notes": "reviewer: changes_requested (The vulnerability claim is genuine and correctly targeted: upstream PR #140617 is merged, the shipped patch is byte-identical to backport commit ef71915ef3ac, the annotated tag v26...)"
+    },
+    {
+      "step": "source",
+      "at": "2026-12-15T13:18:15Z",
+      "result": "ok",
+      "notes": "claimed"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T13:19:10Z",
+      "result": "ok",
+      "notes": "r2: expected/build.log -\u003e expected/build.txt, expected/verify-run.log -\u003e expected/verify-run.txt (chmod 444 frozen evidence); verify.sh BUILD_LOG/RUN_LOG now in ${TMPDIR}/vulnz-350-verify.$$ (VERIFY_LOG_DIR override, removed on success/kept on failure) and parses OBS from there; README/analysis references updated; report is swappable"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T13:19:16Z",
+      "result": "ok",
+      "notes": "r2 re-run ./verify.sh --json rc=0, 10/10 checks pass; result.json sha256 65737ac03b5c6c09ded2ab49587943427a00df01086040b9dd1ac9de2444ff8c checked_at 2026-12-15T13:19:16Z refreshed in poc.json/job.json; evidence_digest sha256:e615e169c7d6e06740f1d4c0d095c9c67b6b07cd3079220a24f37ba78f437710 unchanged; expected/*.txt untouched by the run"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T13:20:59Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T13:21:15Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=808ff2371650 evidence_digest=sha256:e615e169c7d6e06740f1d4c0d095c9c67b6b07cd3079220a24f37ba78f437710 (shipped result.json preserved)"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-15T13:24:44Z",
+      "result": "ok",
+      "notes": "review approved; ready for publisher"
+    }
+  ],
+  "artifacts": {
+    "evidence_digest": "sha256:e615e169c7d6e06740f1d4c0d095c9c67b6b07cd3079220a24f37ba78f437710",
+    "logs": [
+      "expected/build.txt",
+      "expected/verify-run.txt"
+    ],
+    "package": "poc/vulnz-350",
+    "result": "result.json",
+    "result_sha256": "65737ac03b5c6c09ded2ab49587943427a00df01086040b9dd1ac9de2444ff8c",
+    "verify": "verify.sh"
+  }
+}

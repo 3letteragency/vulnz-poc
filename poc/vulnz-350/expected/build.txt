@@ -1,0 +1,56 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 2.08kB done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1
+#2 DONE 0.3s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 0.0s done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/debian:bookworm-slim
+#4 DONE 0.2s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 175B done
+#5 DONE 0.1s
+
+#6 [1/6] FROM docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+#6 resolve docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e 0.0s done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 29B done
+#7 DONE 0.0s
+
+#8 [4/6] RUN useradd --create-home --uid 1000 --shell /bin/sh poc
+#8 CACHED
+
+#9 [5/6] COPY poc.py /poc/poc.py
+#9 CACHED
+
+#10 [2/6] RUN apt-get update  && apt-get install -y --no-install-recommends ca-certificates curl python3  && rm -rf /var/lib/apt/lists/*
+#10 CACHED
+
+#11 [3/6] RUN set -eux;     for pair in "vuln:26.11.18.10:73f81569817129b41df52f8449a25c05094d5d288047a885848ffd3ebf4ea7c9" "fixed:26.11.19.9:6958dc6750625e786949745dd21abb8744dc59f7f3a08ba364103403a378c6af"; do       side="${pair%%:*}"; rest="${pair#*:}"; tag="${rest%%:*}"; sha="${rest#*:}";       url="https://github.com/ClickHouse/ClickHouse/releases/download/v${tag}-stable/clickhouse-common-static-${tag}-amd64.tgz";       mkdir -p "/opt/ch-${side}";       curl -fsSL --retry 5 --retry-delay 2 -o /tmp/clickhouse.tgz "$url";       echo "${sha}  /tmp/clickhouse.tgz" | sha256sum -c -;       tar -xzf /tmp/clickhouse.tgz -C "/opt/ch-${side}" --strip-components=1;       rm -f /tmp/clickhouse.tgz;       "/opt/ch-${side}/usr/bin/clickhouse" local -q 'SELECT version()' > "/opt/ch-${side}/version";       cat "/opt/ch-${side}/version";     done
+#11 CACHED
+
+#12 [6/6] WORKDIR /poc
+#12 CACHED
+
+#13 exporting to image
+#13 exporting layers done
+#13 exporting manifest sha256:cbeb358e73b2fa25e2cedc6d3cde81c3bd89d45eae5aaae5cf5f8f74498cb553 0.0s done
+#13 exporting config sha256:4ce883955ef14a8868a0797343b8da243fac3430a5d2751f641eca66799277d8
+#13 exporting config sha256:4ce883955ef14a8868a0797343b8da243fac3430a5d2751f641eca66799277d8 0.0s done
+#13 exporting attestation manifest sha256:2724af334194f7b2111422d0e299a04a1cc74311a87f1136656e9c2dfe240a06
+#13 exporting attestation manifest sha256:2724af334194f7b2111422d0e299a04a1cc74311a87f1136656e9c2dfe240a06 0.3s done
+#13 exporting manifest list sha256:6818c4535d0d6f6944c3e5d31eee7bf73ce07e535aa1cfa4aee9a800821af6cc
+#13 exporting manifest list sha256:6818c4535d0d6f6944c3e5d31eee7bf73ce07e535aa1cfa4aee9a800821af6cc 0.2s done
+#13 naming to docker.io/library/vulnz-350-poc:local
+#13 naming to docker.io/library/vulnz-350-poc:local done
+#13 unpacking to docker.io/library/vulnz-350-poc:local 0.1s done
+#13 DONE 0.9s

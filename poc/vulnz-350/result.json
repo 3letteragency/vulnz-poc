@@ -1,0 +1,92 @@
+{
+  "checked_at": "2026-12-15T13:19:16Z",
+  "checks": [
+    {
+      "name": "vulnerable build: row policy hides the secret row from poc_user",
+      "observed": "1:alpha",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable build: CREATE TABLE AS the URL source is allowed",
+      "observed": "http 200",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable build: the copy returns the row the policy hides",
+      "observed": "1:alpha,2:TOPSECRET",
+      "status": "pass"
+    },
+    {
+      "name": "fixed build: same row policy still hides the secret row",
+      "observed": "1:alpha",
+      "status": "pass"
+    },
+    {
+      "name": "fixed build: the copy is refused with ACCESS_DENIED (code 497)",
+      "observed": "497 ACCESS_DENIED",
+      "status": "pass"
+    },
+    {
+      "name": "fixed build: the refusal names the row policy",
+      "observed": "yes",
+      "status": "pass"
+    },
+    {
+      "name": "fixed build: no copy is created",
+      "observed": "no",
+      "status": "pass"
+    },
+    {
+      "name": "both builds: the copy is allowed once the row policy is gone (control)",
+      "observed": "vuln=yes fixed=yes",
+      "status": "pass"
+    },
+    {
+      "name": "verify.sh: container run exited 0",
+      "observed": "rc=0",
+      "status": "pass"
+    },
+    {
+      "name": "verify.sh: image built",
+      "observed": "rc=0",
+      "status": "pass"
+    }
+  ],
+  "evidence_digest": "sha256:e615e169c7d6e06740f1d4c0d095c9c67b6b07cd3079220a24f37ba78f437710",
+  "fixed": {
+    "observation": "CREATE TABLE poc.copy_url AS poc.url_src refused: 497 ACCESS_DENIED, row-policy check named: yes; copy created: no",
+    "package": "clickhouse-common-static-26.11.19.9-amd64.tgz",
+    "version": "26.11.19.9"
+  },
+  "observations": {
+    "fixed_baseline_rows": "1:alpha",
+    "fixed_control_copy_after_policy_drop": "yes",
+    "fixed_copy_created": "no",
+    "fixed_copy_error_code": "497",
+    "fixed_copy_error_name": "ACCESS_DENIED",
+    "fixed_copy_error_row_policy": "yes",
+    "fixed_copy_leaks_hidden_row": "no",
+    "fixed_copy_rows": "",
+    "fixed_copy_status": "403",
+    "fixed_version": "26.11.19.9",
+    "vuln_baseline_rows": "1:alpha",
+    "vuln_control_copy_after_policy_drop": "yes",
+    "vuln_copy_created": "yes",
+    "vuln_copy_error_code": "",
+    "vuln_copy_error_name": "",
+    "vuln_copy_error_row_policy": "no",
+    "vuln_copy_leaks_hidden_row": "yes",
+    "vuln_copy_rows": "1:alpha,2:TOPSECRET",
+    "vuln_copy_status": "200",
+    "vuln_version": "26.11.18.10"
+  },
+  "pass": true,
+  "poc_id": "vulnz-350",
+  "test_rc": 0,
+  "verifier": "verify.sh",
+  "vulnerable": {
+    "observation": "CREATE TABLE poc.copy_url AS poc.url_src succeeded (http 200); poc_user, limited by row policy to id = 1, read 1:alpha,2:TOPSECRET from the copy",
+    "package": "clickhouse-common-static-26.11.18.10-amd64.tgz",
+    "version": "26.11.18.10"
+  }
+}

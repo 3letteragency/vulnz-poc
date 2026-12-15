@@ -1,0 +1,278 @@
+From ef71915ef3acba6f557826b19d09f30be1c5e538 Mon Sep 17 00:00:00 2001
+From: robot-clickhouse <robot-clickhouse@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 09:17:04 +0000
+Subject: [PATCH] Backport #140617 to 26.11: Refuse `CREATE TABLE AS` copying
+ masked credentials when a row policy applies to the source
+
+---
+ src/Interpreters/InterpreterCreateQuery.cpp   | 35 +++++++-
+ src/Interpreters/InterpreterCreateQuery.h     |  6 ++
+ src/Parsers/ParserCreateQuery.cpp             |  2 +-
+ .../normalizeTimeSeriesDefinition.cpp         | 17 +++-
+ ..._as_masked_definition_row_policy.reference | 30 +++++++
+ ..._create_as_masked_definition_row_policy.sh | 86 +++++++++++++++++++
+ 6 files changed, 170 insertions(+), 6 deletions(-)
+ create mode 100644 tests/queries/0_stateless/06155_create_as_masked_definition_row_policy.reference
+ create mode 100755 tests/queries/0_stateless/06155_create_as_masked_definition_row_policy.sh
+
+diff --git a/src/Interpreters/InterpreterCreateQuery.cpp b/src/Interpreters/InterpreterCreateQuery.cpp
+index 0de717f91cc67..9315b3a735df4 100644
+--- a/src/Interpreters/InterpreterCreateQuery.cpp
++++ b/src/Interpreters/InterpreterCreateQuery.cpp
+@@ -5,6 +5,7 @@
+ 
+ #include <Access/AccessControl.h>
+ #include <Access/ContextAccess.h>
++#include <Access/EnabledRowPolicies.h>
+ #include <Access/User.h>
+ 
+ #include <Core/Settings.h>
+@@ -1077,6 +1078,36 @@ std::optional<AccessRightsElement> InterpreterCreateQuery::getRequiredAccessOfTa
+     return {};
+ }
+ 
++void InterpreterCreateQuery::checkAccessToCopyMaskedDefinition(
++    const ContextPtr & query_context, const String & database, const String & table,
++    const std::vector<StoragePtr> & storages_read_through_source)
++{
++    query_context->checkAccess(AccessType::SELECT, database, table);
++
++    auto check_no_row_policy = [&](const String & policy_database, const String & policy_table)
++    {
++        auto row_policy_filter = query_context->getRowPolicyFilter(policy_database, policy_table, RowPolicyFilterType::SELECT_FILTER);
++        if (row_policy_filter && !row_policy_filter->isAlwaysTrue())
++            throw Exception(
++                ErrorCodes::ACCESS_DENIED,
++                "Cannot copy the credentials in the definition of {}.{} because a row policy applies to it. "
++                "The new table would read the rows that the policy hides",
++                backQuoteIfNeed(database), backQuoteIfNeed(table));
++    };
++
++    check_no_row_policy(database, table);
++    for (const auto & storage : storages_read_through_source)
++    {
++        /// By name only: the planner's walk over the underlying storages would execute a table function proxy.
++        const auto resolved = resolveStorageProxyLoading(storage);
++        const auto storage_id = resolved->getStorageID();
++        check_no_row_policy(storage_id.getDatabaseName(), storage_id.getTableName());
++        if (const auto * alias = resolved->as<StorageAlias>())
++            for (const auto & [target_database, target_table] : alias->getTargetChain())
++                check_no_row_policy(target_database, target_table);
++    }
++}
++
+ void InterpreterCreateQuery::materializeBlockColumnSettings(ASTCreateQuery & create) const
+ {
+     /// Lightweight updates identify rows by (`_block_number`, `_block_offset`) and require all parts of the table to be
+@@ -1896,11 +1927,11 @@ void InterpreterCreateQuery::setEngine(ASTCreateQuery & create) const
+         const String qualified_name = backQuoteIfNeed(as_database_name) + "." + backQuoteIfNeed(as_table_name);
+ 
+         /// SHOW CREATE TABLE masks credentials, so a copy of them gives the source data to a user who
+-        /// cannot SELECT it. SHOW COLUMNS already shows the rest
++        /// cannot read all of it. SHOW COLUMNS already shows the rest
+         auto check_access_to_inherited_definition = [&](const IAST & definition)
+         {
+             if (definition.hasSecretParts())
+-                getContext()->checkAccess(AccessType::SELECT, as_database_name, as_table_name);
++                checkAccessToCopyMaskedDefinition(getContext(), as_database_name, as_table_name);
+         };
+ 
+         if (as_create.is_ordinary_view)
+diff --git a/src/Interpreters/InterpreterCreateQuery.h b/src/Interpreters/InterpreterCreateQuery.h
+index 6845399dd3e03..7bb9eb0523c44 100644
+--- a/src/Interpreters/InterpreterCreateQuery.h
++++ b/src/Interpreters/InterpreterCreateQuery.h
+@@ -106,6 +106,12 @@ class InterpreterCreateQuery : public IInterpreter, WithMutableContext
+     /// A definition that cannot be a table is refused.
+     static std::optional<AccessRightsElement> getRequiredAccessOfTableFunction(const ASTPtr & table_function_ast, const ContextPtr & query_context);
+ 
++    /// Copying the masked parts of a definition (credentials, keys) gives the copy what they reach, so it requires `SELECT`
++    /// on the source and no row policy hiding rows of it or of the tables a read of it goes through.
++    static void checkAccessToCopyMaskedDefinition(
++        const ContextPtr & query_context, const String & database, const String & table,
++        const std::vector<StoragePtr> & storages_read_through_source = {});
++
+     static String getDatabaseDefaultTableEngineName(const ASTCreateQuery & create, ContextPtr local_context);
+ 
+     void extendQueryLogElemImpl(QueryLogElement & elem, const ASTPtr & ast, ContextPtr) const override;
+diff --git a/src/Parsers/ParserCreateQuery.cpp b/src/Parsers/ParserCreateQuery.cpp
+index bf22b9fef487d..1482192abd72d 100644
+--- a/src/Parsers/ParserCreateQuery.cpp
++++ b/src/Parsers/ParserCreateQuery.cpp
+@@ -2194,7 +2194,7 @@ ALTER TABLE [db2.]table_clone ATTACH PARTITION ALL FROM [db.]table;
+ For both features, you can specify a different engine for the table.
+ If the engine is not specified, the same engine will be used as for the original table (`db.table`).
+ 
+-A copy of the schema needs the `SHOW COLUMNS` privilege on `db.table`. If the inherited definition holds credentials, which `SHOW CREATE TABLE` masks, the copy also needs the `SELECT` privilege, because the new table can read the data with those credentials.
++A copy of the schema needs the `SHOW COLUMNS` privilege on `db.table`. If the inherited definition holds credentials, which `SHOW CREATE TABLE` masks, the copy also needs the `SELECT` privilege, because the new table can read the data with those credentials. Since version 26.12, such a copy is also refused when a row policy applies to the user on `db.table`. The new table would read the rows that the policy hides.
+ 
+ ### Create a table with a table function {#from-a-table-function}
+ 
+diff --git a/src/Storages/TimeSeries/normalizeTimeSeriesDefinition.cpp b/src/Storages/TimeSeries/normalizeTimeSeriesDefinition.cpp
+index 3d0c29bdd6904..933f1fd2fbe35 100644
+--- a/src/Storages/TimeSeries/normalizeTimeSeriesDefinition.cpp
++++ b/src/Storages/TimeSeries/normalizeTimeSeriesDefinition.cpp
+@@ -5,9 +5,11 @@
+ #include <Databases/IDatabase.h>
+ #include <Interpreters/Context.h>
+ #include <Interpreters/DatabaseCatalog.h>
++#include <Interpreters/InterpreterCreateQuery.h>
+ #include <Interpreters/StorageID.h>
+ #include <Parsers/ASTCreateQuery.h>
+ #include <Storages/IStorage.h>
++#include <Storages/StorageProxy.h>
+ #include <Storages/StorageTimeSeries.h>
+ #include <Storages/TimeSeries/normalizeTimeSeriesDefinitionImpl.h>
+ 
+@@ -77,11 +79,20 @@ void normalizeTimeSeriesDefinition(ASTCreateQuery & create_query, const ContextP
+         {
+             params.as_create_query = readASCreateQuery(create_query, context);
+ 
+-            /// `SHOW CREATE TABLE` masks credentials, but the copy can evaluate them, so copying them needs `SELECT`.
++            /// `SHOW CREATE TABLE` masks credentials, but the copy can evaluate them, so copying them needs reading all of the source.
+             params.check_copied_definition = [&](const IAST & definition)
+             {
+-                if (definition.hasSecretParts())
+-                    context->checkAccess(AccessType::SELECT, context->resolveDatabase(create_query.as_database), create_query.as_table);
++                if (!definition.hasSecretParts())
++                    return;
++                auto as_database = context->resolveDatabase(create_query.as_database);
++                /// Reads of the source go through its target tables, so their row policies apply to it.
++                std::vector<StoragePtr> targets;
++                auto source = resolveStorageProxyLoading(DatabaseCatalog::instance().getTable({as_database, create_query.as_table}, context));
++                if (const auto * time_series = source->as<StorageTimeSeries>())
++                    for (auto kind : StorageTimeSeries::getTargetKinds())
++                        if (time_series->hasTarget(kind))
++                            targets.push_back(time_series->getTargetTable(kind, context));
++                InterpreterCreateQuery::checkAccessToCopyMaskedDefinition(context, as_database, create_query.as_table, targets);
+             };
+         }
+     }
+diff --git a/tests/queries/0_stateless/06155_create_as_masked_definition_row_policy.reference b/tests/queries/0_stateless/06155_create_as_masked_definition_row_policy.reference
+new file mode 100644
+index 0000000000000..9d42a2d66e791
+--- /dev/null
++++ b/tests/queries/0_stateless/06155_create_as_masked_definition_row_policy.reference
+@@ -0,0 +1,30 @@
++with row policies:
++-- copy_url:
++a row policy applies to it
++-- copy_function:
++a row policy applies to it
++-- copy_mv:
++a row policy applies to it
++-- copy_ts:
++a row policy applies to it
++-- copy_ts_target:
++a row policy applies to it
++-- copy_local:
++MergeTree
++-- copy_no_password:
++URL
++-- copy_explicit:
++MergeTree
++-- copy_open:
++URL
++without row policies:
++-- copy_url_after_drop:
++URL
++-- copy_function_after_drop:
++Proxy
++-- copy_mv_after_drop:
++URL
++-- copy_ts_after_drop:
++TimeSeries
++-- copy_ts_target_after_drop:
++TimeSeries
+diff --git a/tests/queries/0_stateless/06155_create_as_masked_definition_row_policy.sh b/tests/queries/0_stateless/06155_create_as_masked_definition_row_policy.sh
+new file mode 100755
+index 0000000000000..c86489e269981
+--- /dev/null
++++ b/tests/queries/0_stateless/06155_create_as_masked_definition_row_policy.sh
+@@ -0,0 +1,86 @@
++#!/usr/bin/env bash
++# Tags: no-fasttest
++# no-fasttest: the fast test does not build the encryption functions
++
++# CREATE TABLE x AS y copies the credentials in the definition of y, which SHOW CREATE TABLE masks.
++# The copy reads through them without the row policies of y, so a user to whom a row policy applies on y,
++# or on a table that a read of y goes through, cannot copy them.
++
++CUR_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
++# shellcheck source=../shell_config.sh
++. "$CUR_DIR"/../shell_config.sh
++
++user="user_${CLICKHOUSE_DATABASE}"
++db="${CLICKHOUSE_DATABASE}"
++function client() { ${CLICKHOUSE_CLIENT} --allow_experimental_time_series_table 1 "$@"; }
++
++# the URLs are never contacted. only the definitions are copied
++client -q "
++    DROP USER IF EXISTS ${user};
++    CREATE USER ${user};
++    GRANT CREATE TABLE, SHOW COLUMNS, SELECT ON ${db}.* TO ${user};
++    GRANT URL ON *.* TO ${user};
++    GRANT TABLE ENGINE ON URL, TABLE ENGINE ON MergeTree, TABLE ENGINE ON TimeSeries,
++          TABLE ENGINE ON AggregatingMergeTree, TABLE ENGINE ON ReplacingMergeTree TO ${user};
++
++    CREATE TABLE ${db}.local_src (id UInt64) ENGINE = MergeTree ORDER BY id;
++    CREATE TABLE ${db}.url_src (id UInt64) ENGINE = URL('http://user:password@127.0.0.1:1/', 'CSV');
++    CREATE TABLE ${db}.url_src_no_password (id UInt64) ENGINE = URL('http://127.0.0.1:1/', 'CSV');
++    CREATE TABLE ${db}.url_src_open (id UInt64) ENGINE = URL('http://user:password@127.0.0.1:1/', 'CSV');
++    CREATE TABLE ${db}.function_src (id UInt64) AS url('http://user:password@127.0.0.1:1/', 'CSV');
++    CREATE MATERIALIZED VIEW ${db}.mv_src ENGINE = URL('http://user:password@127.0.0.1:1/', 'CSV') AS SELECT id FROM ${db}.local_src;
++    CREATE TABLE ${db}.ts_src ENGINE = TimeSeries
++        METRIC FAMILIES ENGINE = URL('http://user:password@127.0.0.1:1/', 'CSV');
++    CREATE TABLE ${db}.ts_target_src ENGINE = TimeSeries
++        METRIC FAMILIES ENGINE = URL('http://user:password@127.0.0.1:1/', 'CSV');
++"
++
++# the inner table of ts_target_src that holds the masked engine
++ts_uuid=$(${CLICKHOUSE_CLIENT} -q "SELECT uuid FROM system.tables WHERE database = '${db}' AND name = 'ts_target_src'")
++ts_inner=$(${CLICKHOUSE_CLIENT} -q "
++    SELECT name FROM system.tables
++    WHERE database = '${db}' AND name IN ('.inner_id.metricfamilies.${ts_uuid}', '.inner.metricfamilies.ts_target_src')")
++
++policies="${db}.url_src, ${db}.function_src, ${db}.mv_src, ${db}.ts_src, ${db}.\`${ts_inner}\`,
++          ${db}.local_src, ${db}.url_src_no_password"
++${CLICKHOUSE_CLIENT} -q "
++    CREATE ROW POLICY p ON ${db}.url_src, ${db}.function_src, ${db}.mv_src, ${db}.local_src, ${db}.url_src_no_password
++        FOR SELECT USING id = 1 TO ${user};
++    CREATE ROW POLICY p ON ${db}.ts_src FOR SELECT USING metric_name = 'visible' TO ${user};
++    CREATE ROW POLICY p ON ${db}.\`${ts_inner}\` FOR SELECT USING metric_family = 'visible' TO ${user};
++    CREATE ROW POLICY p ON ${db}.url_src_open FOR SELECT USING 1 TO ${user};
++"
++
++# prints why the copy is refused, or the engine of the copy. the third argument goes to the query
++function try_copy()
++{
++    echo "-- ${1}:"
++    client --user "${user}" -q "CREATE TABLE ${db}.${1} AS ${db}.${2} ${3:-}" 2>&1 \
++        | grep -oE "a row policy applies to it|necessary to have the grant [A-Z ]+ ON ${db}\.[a-z_]+" | head -n 1 | sed "s/${db}/db/"
++    ${CLICKHOUSE_CLIENT} -q "SELECT engine FROM system.tables WHERE database = '${db}' AND name = '${1}'"
++}
++
++function try_refused_copies()
++{
++    try_copy "copy_url${1}" url_src
++    try_copy "copy_function${1}" function_src
++    try_copy "copy_mv${1}" mv_src
++    try_copy "copy_ts${1}" ts_src
++    # the policy is on an inner table of the source, which a read of the source goes through
++    try_copy "copy_ts_target${1}" ts_target_src
++}
++
++echo "with row policies:"
++try_refused_copies
++# these copy nothing masked, or the policy hides no rows
++try_copy copy_local local_src
++try_copy copy_no_password url_src_no_password
++try_copy copy_explicit url_src "ENGINE = MergeTree ORDER BY id"
++try_copy copy_open url_src_open
++
++echo "without row policies:"
++${CLICKHOUSE_CLIENT} -q "DROP ROW POLICY p ON ${policies}"
++try_refused_copies _after_drop
++
++${CLICKHOUSE_CLIENT} -q "DROP ROW POLICY p ON ${db}.url_src_open"
++${CLICKHOUSE_CLIENT} -q "DROP USER ${user}"
