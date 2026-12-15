@@ -1,0 +1,84 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-5903",
+  "signal_id": 5903,
+  "signal_uid": "multibranch:argoproj/argo-cd:2026-12-15",
+  "tier": "LIVE_STEALTH_HIGH_IMPACT",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 1,
+  "agent": "poc-agent-1",
+  "lease_until": "2026-12-15T21:29:02Z",
+  "updated_at": "2026-12-15T17:32:39Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-15T17:21:40Z",
+      "result": "ok",
+      "notes": "diff-analyst verdict SECURITY_CONFIRMED rce; pinned vulnerable v3.6.6=3d73af9026d3, v3.5.12=525493d7d7e1, v3.4.18=bf3d0fa640e5; fixed v3.6.7=803c55c4f03d, v3.5.13=f06be9c84754, v3.4.19=d530ef2a22d0; fix commit e1c955210823611342300227049e9c950ca2039a (GHSA-32j2-vqvw-hj3m)"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-15T17:23:30Z",
+      "result": "ok",
+      "notes": "no Argo CD build needed for a config-only fix; harness applies the exact builtinGitConfig keys via GIT_CONFIG_*; verified git 2.43.0 on host and git 2.49.1 in pinned python:3.12.11-alpine3.22 image both enforce safe.bareRepository"
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-15T17:24:07Z",
+      "result": "ok",
+      "notes": "3.6.6: implicit bare repo accepted, remote.origin.uploadpack sentinel executed (fetch rc 128, couldn't find remote ref HEAD); benign control rc 0"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-15T17:24:10Z",
+      "result": "ok",
+      "notes": "3.6.7: safe.bareRepository=explicit refuses the implicit bare repo (fatal: cannot use bare repository), no sentinel; benign control rc 0"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T17:26:30Z",
+      "result": "ok",
+      "notes": "README, analysis, upstream patch e1c9552, expected logs, Dockerfile/compose, poc.json, x_post.txt"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T17:27:00Z",
+      "result": "ok",
+      "notes": "verify.sh PASS (11/11 checks); stable evidence_digest sha256:ce9118d98250f7b5d9f2b948c78d7e8ed97590af3162e65524d5da5f8f8ba46b; host and container runs agree"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T17:29:02Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T17:29:03Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=f3141b41a8b2 evidence_digest=sha256:ce9118d98250f7b5d9f2b948c78d7e8ed97590af3162e65524d5da5f8f8ba46b (shipped result.json preserved)"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-15T17:32:39Z",
+      "result": "ok",
+      "notes": "review approved; ready for publisher"
+    }
+  ],
+  "artifacts": {
+    "attestation": "sha256:ce9118d98250f7b5d9f2b948c78d7e8ed97590af3162e65524d5da5f8f8ba46b",
+    "evidence_digest": "sha256:ce9118d98250f7b5d9f2b948c78d7e8ed97590af3162e65524d5da5f8f8ba46b",
+    "fix_commit": "e1c955210823611342300227049e9c950ca2039a",
+    "ghsa": "GHSA-32j2-vqvw-hj3m",
+    "image": "vulnz-5903:local",
+    "logs": [
+      "expected/verify.log",
+      "expected/vulnerable.log",
+      "expected/fixed.log",
+      "expected/benign-control.log"
+    ],
+    "result": "result.json",
+    "workspace": "poc/vulnz-5903"
+  }
+}

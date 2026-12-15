@@ -1,0 +1,74 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-5903",
+  "name": "Argo CD repo-server RCE via an implicit bare Git repository",
+  "signal_id": 5903,
+  "signal_uid": "multibranch:argoproj/argo-cd:2026-12-15",
+  "signal_url": "https://vulnz.watch/v/5903",
+  "signal_kind": "MULTI_BRANCH",
+  "signal_primary_cve": null,
+  "origin_signal_id": 5903,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "stealth",
+    "reason": "MULTI_BRANCH 3.4/3.5/3.6 with an agent diff-analyst verdict SECURITY_CONFIRMED (rce); this PoC targets GHSA-32j2-vqvw-hj3m, the implicit-bare-repository RCE added to all three branches."
+  },
+  "revision": 1,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": null,
+  "cves": [],
+  "product": {
+    "vendor": "CNCF",
+    "name": "Argo CD",
+    "vulnerable": [
+      "3.6.6",
+      "3.5.12",
+      "3.4.18"
+    ],
+    "fixed": [
+      "3.6.7",
+      "3.5.13",
+      "3.4.19"
+    ]
+  },
+  "bug_class": "rce",
+  "impact": {
+    "type": "arbitrary command execution in the argocd-repo-server via a synced repository's committed git config",
+    "auth": "attacker controls a repository synced by Argo CD (repo write) or its kustomization content",
+    "rce": true,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "3.6.6 builtin config lacks safe.bareRepository: after the kustomize write breaks .git/HEAD, git fetch uses the work tree as a bare repo and executes remote.origin.uploadpack (sentinel created; fetch rc 128, 'couldn't find remote ref HEAD').",
+    "fixed": "3.6.7 builtin config sets safe.bareRepository=explicit: git fetch refuses the implicit bare repo (rc 128, 'fatal: cannot use bare repository ... (safe.bareRepository is \\'explicit\\')') and no sentinel is created; benign syncs still exit 0.",
+    "sanitizer": null,
+    "checked_at": "2026-12-15T17:26:30Z",
+    "verifier": "verify.sh",
+    "attestation": "evidence_digest sha256:ce9118d98250f7b5d9f2b948c78d7e8ed97590af3162e65524d5da5f8f8ba46b"
+  },
+  "artifact": {
+    "path": "poc/vulnz-5903",
+    "build": "docker build -t vulnz-5903 . (optional; verify.sh needs only git >= 2.38 and python3)",
+    "run": "./verify.sh",
+    "source_commit": "3d73af9026d331c8f939192cf76d7114dd39d8b7",
+    "image": null,
+    "image_digest": null,
+    "result": "result.json"
+  },
+  "provenance": {
+    "source": "https://vulnz.watch/v/5903",
+    "fix_commit": "e1c955210823611342300227049e9c950ca2039a",
+    "retrieved_at": "2026-12-15T17:22:00Z"
+  },
+  "safety": {
+    "network": "none",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "The harness only creates file:// repositories in a private temporary directory. The optional image disables networking; no ports, volumes, host mounts or secrets. The trigger writes a sentinel file, never a real payload."
+  },
+  "public_alternatives": [],
+  "brand": "vulnz.watch",
+  "x_post": "Argo CD 3.6.6 repo-server RCE (GHSA-32j2-vqvw-hj3m, no CVE): a synced repo's bare tree runs remote.origin.uploadpack on git fetch after kustomize breaks .git/HEAD; fixed in 3.6.7/3.5.13/3.4.19 by safe.bareRepository=explicit."
+}
