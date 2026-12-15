@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-15T13:48:46.097281347Z",
+  "generated_at": "2026-12-15T15:06:32.335801333Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -85,6 +85,23 @@
       "verified_at": "2026-12-15T01:02:15Z",
       "vulnerable": "8.0.3 ASan: heap-buffer-overflow WRITE of size 2 in chomp6 at libavcodec/mace.c:219 (rc=134)",
       "fixed": "8.0.4: AVERROR_INVALIDDATA (-1094995529), no ASan report (rc=0)",
+      "visibility": "public"
+    },
+    {
+      "poc_id": "vulnz-921",
+      "signal_id": 921,
+      "signal_uid": "multibranch:metabase/metabase:2026-12-08",
+      "revision": 1,
+      "status": "verified",
+      "path": "poc/vulnz-921",
+      "path_commit": "efe292f40aa272d3f283af55340a0cf78bce6549",
+      "verified_commit": "efe292f40aa272d3f283af55340a0cf78bce6549",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/efe292f40aa272d3f283af55340a0cf78bce6549/poc/vulnz-921",
+      "attestation": null,
+      "verifier": "verify.sh",
+      "verified_at": "2026-12-15T14:47:13Z",
+      "vulnerable": "v0.65.8, fresh instance, regular user: GET /api/dashboard/\u003cprivate\u003e=403, GET /api/card/\u003ccontrol\u003e=200, POST /api/pulse/test with private dashboard_id=200; SMTP mail delivered to attacker and contains the private dashboard title (CONFIDENTIAL NIGHTJAR-CONFIDENTIAL-MARKER-7c1d) and text-card secret (ACQUISITION-TARGET-NIGHTJAR-9f42)",
+      "fixed": "v0.65.9, same fixtures and request: POST /api/pulse/test=403 'You don't have permissions to do that.'; no SMTP mail; controls remain dashboard=403, card=200",
       "visibility": "public"
     },
     {
