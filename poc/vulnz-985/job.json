@@ -1,0 +1,109 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-985",
+  "signal_id": 985,
+  "signal_uid": "multibranch:emqx/emqx:2026-12-11",
+  "tier": "LIVE_STEALTH_HIGH_IMPACT",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 2,
+  "agent": "poc-agent-1",
+  "lease_until": "2026-12-15T17:44:48Z",
+  "updated_at": "2026-12-15T13:48:36Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-15T13:26:00Z",
+      "result": "ok",
+      "notes": "pinned 6.1.5 (e9ad255d) / 6.1.6 (5e28aa4b); fix series 3b97d72/a76090f/3570870 confirmed from upstream compare; 6.2.3 lacks and 6.2.4 has check_authn_username; sasl_auth 2.3.3"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-15T13:28:00Z",
+      "result": "ok",
+      "notes": "erlang:27-alpine; compiled verbatim upstream emqx_authn_utils 6.1.5/6.1.6 plus emqx_utils_scram and sasl_auth_scram"
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-15T13:29:00Z",
+      "result": "ok",
+      "notes": "6.1.5: connect=admin scram=scram-user =\u003e authenticated; connect=empty =\u003e authenticated; match/wrong-password controls correct"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-15T13:29:30Z",
+      "result": "ok",
+      "notes": "6.1.6: connect=admin =\u003e {error, enhanced_auth_username_mismatch}; connect=empty =\u003e same; match/wrong-password controls correct"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T13:31:00Z",
+      "result": "ok",
+      "notes": "README/analysis/poc.json/enrichment/fix patches/expected logs written; package has no runtime secrets or host mounts"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T13:31:30Z",
+      "result": "ok",
+      "notes": "verify.sh rc=0, 4/4 checks pass, evidence_digest sha256:904a98c05549c44b975ffc269e0fe01148f610c311730c7e16f92a74e59bc2f6; checks fetch/SHA256SUMS, runs with --network none --read-only; negative control (mutated expectation) exits 1"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T13:34:16Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T13:34:28Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=7208651d6aba evidence_digest=904a98c05549c44b975ffc269e0fe01148f610c311730c7e16f92a74e59bc2f6 (shipped result.json preserved)"
+    },
+    {
+      "step": "review",
+      "at": "2026-12-15T13:40:39Z",
+      "result": "fail",
+      "notes": "reviewer: changes_requested (Core reproduction is credible and independently corroborated: the 6.1.5/6.1.6 emqx_authn_utils.erl, emqx_authn_scram_mnesia.erl, emqx_utils_scram.erl and sasl_auth_scram.erl match ...)"
+    },
+    {
+      "step": "source",
+      "at": "2026-12-15T13:40:40Z",
+      "result": "ok",
+      "notes": "claimed"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T13:42:54.199253+00:00",
+      "result": "ok",
+      "notes": "rev2 (reviewer changes): docker run now --cap-drop=ALL --security-opt=no-new-privileges --pids-limit=256 --memory=1g --cpus=1; shipped negative control (mutated expectation) executed by verify.sh; analysis.md channel claim corrected (do_authenticate uses session username, no authn_identity); README/poc.json narrowed to helper paths; public_alternatives checked_at added. verify.sh rc=0, 4/4, digest sha256:904a98c05549c44b975ffc269e0fe01148f610c311730c7e16f92a74e59bc2f6, result sha256:58cb8491c6cc5ae04b7729d2df5d7debfba7300e266a8ee556dd38ef00bbb360"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-15T13:44:48Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-15T13:45:01Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=58cb8491c6cc evidence_digest=904a98c05549c44b975ffc269e0fe01148f610c311730c7e16f92a74e59bc2f6 (shipped result.json preserved)"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-15T13:48:36Z",
+      "result": "ok",
+      "notes": "review approved; ready for publisher"
+    }
+  ],
+  "artifacts": {
+    "evidence_digest": "sha256:904a98c05549c44b975ffc269e0fe01148f610c311730c7e16f92a74e59bc2f6",
+    "logs": [
+      "expected/vulnerable.txt",
+      "expected/fixed.txt"
+    ],
+    "package": "poc/vulnz-985",
+    "result": "result.json",
+    "verify": "verify.sh"
+  }
+}

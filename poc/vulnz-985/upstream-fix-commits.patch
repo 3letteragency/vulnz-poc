@@ -1,0 +1,1372 @@
+From 3b97d72bc41dd363a7c939aad8e8760b0f2db685 Mon Sep 17 00:00:00 2001
+From: zmstone <zmstone@gmail.com>
+Date: Mon, 7 Dec 2026 20:35:48 +0000
+Subject: [PATCH 771/801] fix(authn): check MQTT CONNECT usernames against
+ SCRAM and Kerberos identities
+
+Use the identity returned by the authentication mechanism to check the
+username supplied in CONNECT. The MQTT channel can apply the same check
+to built-in SCRAM, HTTP SCRAM and Kerberos during re-authentication.
+---
+ apps/emqx/src/emqx_access_control.erl         |  1 +
+ apps/emqx/src/emqx_channel.erl                | 67 +++++++++++++++----
+ apps/emqx/test/emqx_channel_SUITE.erl         | 60 +++++++++++++++++
+ apps/emqx_auth_http/mix.exs                   |  2 +-
+ .../src/emqx_authn_scram_restapi.erl          |  5 +-
+ .../test/emqx_authn_scram_restapi_SUITE.erl   | 27 +++++---
+ apps/emqx_auth_kerberos/mix.exs               |  2 +-
+ .../src/emqx_authn_kerberos.erl               | 10 +--
+ .../test/emqx_authn_kerberos_SUITE.erl        | 10 ++-
+ .../test/emqx_authn_scram_mnesia_SUITE.erl    |  6 +-
+ apps/emqx_utils/src/emqx_utils_scram.erl      | 19 ++++--
+ changes/ee/fix-20395.en.md                    |  1 +
+ mix.exs                                       |  2 +-
+ 13 files changed, 172 insertions(+), 40 deletions(-)
+ create mode 100644 changes/ee/fix-20395.en.md
+
+diff --git a/apps/emqx/src/emqx_access_control.erl b/apps/emqx/src/emqx_access_control.erl
+index 4bf9f52d5ec..9833277e53e 100644
+--- a/apps/emqx/src/emqx_access_control.erl
++++ b/apps/emqx/src/emqx_access_control.erl
+@@ -26,6 +26,7 @@
+     }.
+ 
+ -type authn_result() :: #{
++    authn_identity => binary(),
+     is_superuser => boolean(),
+     client_attrs => #{binary() => binary()},
+     clientid_override => binary(),
+diff --git a/apps/emqx/src/emqx_channel.erl b/apps/emqx/src/emqx_channel.erl
+index c903c834605..0d9f1be63c4 100644
+--- a/apps/emqx/src/emqx_channel.erl
++++ b/apps/emqx/src/emqx_channel.erl
+@@ -2490,22 +2490,15 @@ authentication_pipeline(Credential, Channel) ->
+         ]
+     ).
+ 
+-do_authenticate(
+-    #{auth_method := AuthMethod} = Credential,
+-    #channel{clientinfo = ClientInfo} = Channel
+-) ->
++do_authenticate(#{auth_method := AuthMethod} = Credential, Channel) ->
+     Properties = #{'Authentication-Method' => AuthMethod},
+     case emqx_access_control:authenticate(Credential) of
+         {ok, AuthResult} ->
+-            {ok, Properties, Channel#channel{
+-                clientinfo = merge_auth_result(ClientInfo, AuthResult),
+-                auth_cache = #{}
+-            }};
++            complete_enhanced_auth(AuthResult, Properties, Channel);
+         {ok, AuthResult, AuthData} ->
+-            {ok, Properties#{'Authentication-Data' => AuthData}, Channel#channel{
+-                clientinfo = merge_auth_result(ClientInfo, AuthResult),
+-                auth_cache = #{}
+-            }};
++            complete_enhanced_auth(
++                AuthResult, Properties#{'Authentication-Data' => AuthData}, Channel
++            );
+         {continue, AuthCache} ->
+             {continue, Properties, Channel#channel{auth_cache = AuthCache}};
+         {continue, AuthData, AuthCache} ->
+@@ -2525,6 +2518,56 @@ do_authenticate(Credential, #channel{clientinfo = ClientInfo} = Channel) ->
+             {error, emqx_reason_codes:connack_error(Reason)}
+     end.
+ 
++complete_enhanced_auth(#{authn_identity := Identity} = AuthResult, Properties, Channel) ->
++    case bind_authn_identity(Identity, Channel) of
++        {ok, BoundChannel} ->
++            Result = maps:without([authn_identity, username], AuthResult),
++            apply_enhanced_auth_result(Result, Properties, BoundChannel);
++        {error, ReasonCode} = Error ->
++            log_auth_failure(emqx_reason_codes:name(ReasonCode)),
++            Error
++    end;
++complete_enhanced_auth(AuthResult, Properties, Channel) ->
++    apply_enhanced_auth_result(AuthResult, Properties, Channel).
++
++apply_enhanced_auth_result(AuthResult, Properties, #channel{clientinfo = ClientInfo} = Channel) ->
++    {ok, Properties, Channel#channel{
++        clientinfo = merge_auth_result(ClientInfo, AuthResult),
++        auth_cache = #{}
++    }}.
++
++bind_authn_identity(Identity, _) when not is_binary(Identity); Identity =:= <<>> ->
++    {error, ?RC_NOT_AUTHORIZED};
++bind_authn_identity(
++    Identity,
++    #channel{conn_state = connecting, conninfo = ConnInfo, clientinfo = ClientInfo} = Channel
++) ->
++    Username = maps:get(username, ClientInfo),
++    case
++        matches_connect_username(maps:get(username, ConnInfo), Identity) andalso
++            matches_connect_username(Username, Identity)
++    of
++        true ->
++            Bound = Channel#channel{
++                conninfo = ConnInfo#{username := Identity},
++                clientinfo = ClientInfo#{username := Identity}
++            },
++            case Username =/= Identity andalso emqx_banned:check(Bound#channel.clientinfo) of
++                true -> {error, ?RC_BANNED};
++                false -> {ok, Bound}
++            end;
++        false ->
++            {error, ?RC_NOT_AUTHORIZED}
++    end;
++bind_authn_identity(Identity, #channel{clientinfo = #{username := Identity}} = Channel) ->
++    {ok, Channel};
++bind_authn_identity(_, _) ->
++    {error, ?RC_NOT_AUTHORIZED}.
++
++matches_connect_username(undefined, _) -> true;
++matches_connect_username(<<>>, _) -> true;
++matches_connect_username(Username, Identity) -> Username =:= Identity.
++
+ log_auth_failure(Reason) ->
+     ?SLOG_THROTTLE(
+         warning,
+diff --git a/apps/emqx/test/emqx_channel_SUITE.erl b/apps/emqx/test/emqx_channel_SUITE.erl
+index f6cd03fba08..a69d603563a 100644
+--- a/apps/emqx/test/emqx_channel_SUITE.erl
++++ b/apps/emqx/test/emqx_channel_SUITE.erl
+@@ -222,6 +222,66 @@ t_handle_in_extended_reauthentication(_) ->
+         ok = emqx_hooks:del('client.authenticate', {?MODULE, authenticate_continue})
+     end.
+ 
++t_enhanced_auth_username(_) ->
++    mock_cm_open_session(),
++    Identity = <<"scram-user">>,
++    Props = #{'Authentication-Method' => <<"method">>},
++    {ok, Agent} = emqx_utils_agent:start_link({stop, {ok, #{authn_identity => Identity}}}),
++    ok = emqx_hooks:add(
++        'client.authenticate', {?MODULE, authenticate_continue, [self(), Agent]}, ?HP_HIGHEST
++    ),
++    try
++        Connect = fun(Username, PeerUsername) ->
++            Channel = channel(clientinfo(#{username => PeerUsername}), #{conn_state => idle}),
++            Pkt = (connpkt(Props))#mqtt_packet_connect{
++                proto_ver = ?MQTT_PROTO_V5, username = Username
++            },
++            emqx_channel:handle_in(?CONNECT_PACKET(Pkt), Channel)
++        end,
++        lists:foreach(
++            fun(Username) ->
++                {continue, _, Connected} = Connect(Username, undefined),
++                ?assertMatch(#{username := Identity}, emqx_channel:info(clientinfo, Connected)),
++                ?assertMatch(#{username := Identity}, emqx_channel:info(conninfo, Connected))
++            end,
++            [undefined, <<>>, Identity]
++        ),
++        ?assertMatch(
++            {shutdown, not_authorized, ?CONNACK_PACKET(?RC_NOT_AUTHORIZED), _},
++            Connect(<<"other">>, Identity)
++        ),
++        ?assertMatch(
++            {shutdown, not_authorized, ?CONNACK_PACKET(?RC_NOT_AUTHORIZED), _},
++            Connect(undefined, <<"other">>)
++        ),
++        {continue, _, Channel1} = Connect(Identity, undefined),
++        Reauth = ?AUTH_PACKET(?RC_RE_AUTHENTICATE, Props),
++        ?assertMatch({ok, ?AUTH_PACKET(?RC_SUCCESS), _}, emqx_channel:handle_in(Reauth, Channel1)),
++        ok = emqx_utils_agent:set(Agent, {stop, {continue, #{}}}),
++        {ok, ?AUTH_PACKET(?RC_CONTINUE_AUTHENTICATION), Channel2} = emqx_channel:handle_in(
++            Reauth, Channel1
++        ),
++        ok = emqx_utils_agent:set(Agent, {stop, {ok, #{authn_identity => <<"other">>}, <<>>}}),
++        ?assertMatch(
++            {ok, [{outgoing, ?DISCONNECT_PACKET(?RC_NOT_AUTHORIZED)}, {close, not_authorized}], _},
++            emqx_channel:handle_in(?AUTH_PACKET(?RC_CONTINUE_AUTHENTICATION, Props), Channel2)
++        ),
++        ok = emqx_utils_agent:set(Agent, {stop, {ok, #{authn_identity => Identity}}}),
++        UnnamedClient = (emqx_channel:info(clientinfo, Channel1))#{username := undefined},
++        UnnamedChannel = emqx_channel:set_field(clientinfo, UnnamedClient, Channel1),
++        ?assertMatch(
++            {ok, [{outgoing, ?DISCONNECT_PACKET(?RC_NOT_AUTHORIZED)}, {close, not_authorized}], _},
++            emqx_channel:handle_in(Reauth, UnnamedChannel)
++        ),
++        ok = meck:expect(emqx_banned, check, fun(#{username := Name}) -> Name =:= Identity end),
++        ?assertMatch(
++            {shutdown, banned, ?CONNACK_PACKET(?RC_BANNED), _}, Connect(undefined, undefined)
++        )
++    after
++        ok = meck:expect(emqx_banned, check, fun(_) -> false end),
++        ok = emqx_hooks:del('client.authenticate', {?MODULE, authenticate_continue})
++    end.
++
+ t_handle_in_unexpected_packet(_) ->
+     Channel = emqx_channel:set_field(conn_state, idle, channel()),
+     Packet = ?DISCONNECT_PACKET(?RC_PROTOCOL_ERROR),
+diff --git a/apps/emqx_auth_http/mix.exs b/apps/emqx_auth_http/mix.exs
+index d028e44db3a..24faf806347 100644
+--- a/apps/emqx_auth_http/mix.exs
++++ b/apps/emqx_auth_http/mix.exs
+@@ -5,7 +5,7 @@ defmodule EMQXAuthHTTP.MixProject do
+   def project do
+     [
+       app: :emqx_auth_http,
+-      version: "6.0.4",
++      version: "6.0.5",
+       build_path: "../../_build",
+       # config_path: "../../config/config.exs",
+       erlc_options: UMP.erlc_options(),
+diff --git a/apps/emqx_auth_http/src/emqx_authn_scram_restapi.erl b/apps/emqx_auth_http/src/emqx_authn_scram_restapi.erl
+index 32ee18dcffa..ca7c05e58b0 100644
+--- a/apps/emqx_auth_http/src/emqx_authn_scram_restapi.erl
++++ b/apps/emqx_auth_http/src/emqx_authn_scram_restapi.erl
+@@ -78,7 +78,7 @@ authenticate(
+     State
+ ) ->
+     RetrieveFun = fun(Username) ->
+-        retrieve(Username, Credential, State)
++        retrieve(Credential#{username => Username}, State)
+     end,
+     OnErrFun = fun(Msg, Reason) ->
+         ?TRACE_AUTHN_PROVIDER(Msg, #{
+@@ -100,7 +100,6 @@ destroy(#{resource_id := ResourceId}) ->
+ %%--------------------------------------------------------------------
+ 
+ retrieve(
+-    Username,
+     Credential,
+     #{
+         resource_id := ResourceId,
+@@ -109,7 +108,7 @@ retrieve(
+         cache_key_template := CacheKeyTemplate
+     } = State
+ ) ->
+-    case emqx_authn_http:generate_request(Credential#{username := Username}, State) of
++    case emqx_authn_http:generate_request(Credential, State) of
+         {ok, Request} ->
+             CacheKey = emqx_auth_template:cache_key(Credential, CacheKeyTemplate),
+             Response = emqx_authn_utils:cached_simple_sync_query(
+diff --git a/apps/emqx_auth_http/test/emqx_authn_scram_restapi_SUITE.erl b/apps/emqx_auth_http/test/emqx_authn_scram_restapi_SUITE.erl
+index f59dec6a4c8..71b59d42070 100644
+--- a/apps/emqx_auth_http/test/emqx_authn_scram_restapi_SUITE.erl
++++ b/apps/emqx_auth_http/test/emqx_authn_scram_restapi_SUITE.erl
+@@ -170,16 +170,21 @@ test_oauth2_client_credentials(Method) ->
+     end.
+ 
+ t_authenticate(_Config) ->
+-    Username = <<"u">>,
+-    Password = <<"p">>,
+-
+-    set_user_handler(Username, Password),
+     init_auth(),
+-
+     ok = emqx_config:put([mqtt, idle_timeout], 500),
+-
+-    {ok, Pid} = create_connection(Username, Password),
+-    emqx_mqtt_test_client:stop(Pid).
++    ok = emqx_authn_test_lib:enable_node_cache(true),
++    try
++        lists:foreach(
++            fun({Username, Password}) ->
++                set_user_handler(Username, Password),
++                {ok, Pid} = create_connection(Username, Password),
++                emqx_mqtt_test_client:stop(Pid)
++            end,
++            [{<<"first">>, <<"p1">>}, {<<"second">>, <<"p2">>}]
++        )
++    after
++        ok = emqx_authn_test_lib:enable_node_cache(false)
++    end.
+ 
+ t_authenticate_bad_props(_Config) ->
+     Username = <<"u">>,
+@@ -596,12 +601,16 @@ create_connection(Username, Password) ->
+     ?CONNACK_PACKET(
+         ?RC_SUCCESS,
+         _,
+-        #{'Authentication-Data' := ServerFinalMessage}
++        #{'Authentication-Data' := ServerFinalMessage, 'Assigned-Client-Identifier' := ClientId}
+     ) = receive_packet(),
+ 
+     ok = sasl_auth_scram:check_server_final_message(
+         ServerFinalMessage, ClientCache#{algorithm => ?ALGORITHM}
+     ),
++    ?assertMatch(
++        #{clientinfo := #{username := Username}, conninfo := #{username := Username}},
++        emqx_cm:get_chan_info(ClientId)
++    ),
+     {ok, Pid}.
+ 
+ test_acl({allow, Topic}, C) ->
+diff --git a/apps/emqx_auth_kerberos/mix.exs b/apps/emqx_auth_kerberos/mix.exs
+index 8d964a8c573..8f48d486629 100644
+--- a/apps/emqx_auth_kerberos/mix.exs
++++ b/apps/emqx_auth_kerberos/mix.exs
+@@ -5,7 +5,7 @@ defmodule EMQXAuthKerberos.MixProject do
+   def project do
+     [
+       app: :emqx_auth_kerberos,
+-      version: "6.0.2",
++      version: "6.0.3",
+       build_path: "../../_build",
+       erlc_options: UMP.erlc_options(),
+       erlc_paths: UMP.erlc_paths(),
+diff --git a/apps/emqx_auth_kerberos/src/emqx_authn_kerberos.erl b/apps/emqx_auth_kerberos/src/emqx_authn_kerberos.erl
+index f1132c433bc..24724b4ff1d 100644
+--- a/apps/emqx_auth_kerberos/src/emqx_authn_kerberos.erl
++++ b/apps/emqx_auth_kerberos/src/emqx_authn_kerberos.erl
+@@ -90,7 +90,7 @@ get_server_fqdn(Principal) ->
+ 
+ auth_new(Principal) ->
+     ServerFQDN = get_server_fqdn(Principal),
+-    case sasl_auth:server_new(?SERVICE, Principal, ServerFQDN) of
++    case sasl_auth:server_new(?SERVICE, Principal, ServerFQDN, #{return_username => true}) of
+         {ok, SaslConn} ->
+             {ok, SaslConn};
+         Error ->
+@@ -105,9 +105,9 @@ auth_begin(SaslConn, ClientToken) ->
+     case sasl_auth:server_start(SaslConn, ClientToken) of
+         {ok, {sasl_continue, ServerToken}} ->
+             {continue, ServerToken, #{sasl_conn => SaslConn}};
+-        {ok, {sasl_ok, ServerToken}} ->
++        {ok, {sasl_ok, ServerToken, Username}} ->
+             sasl_auth:server_done(SaslConn),
+-            {ok, #{}, ServerToken};
++            {ok, #{authn_identity => Username}, ServerToken};
+         Reason ->
+             ?TRACE_AUTHN_PROVIDER("sasl_kerberos_start_failed", #{
+                 reason => Reason,
+@@ -121,9 +121,9 @@ auth_continue(SaslConn, ClientToken) ->
+     case sasl_auth:server_step(SaslConn, ClientToken) of
+         {ok, {sasl_continue, ServerToken}} ->
+             {continue, ServerToken, #{sasl_conn => SaslConn}};
+-        {ok, {sasl_ok, ServerToken}} ->
++        {ok, {sasl_ok, ServerToken, Username}} ->
+             sasl_auth:server_done(SaslConn),
+-            {ok, #{}, ServerToken};
++            {ok, #{authn_identity => Username}, ServerToken};
+         Reason ->
+             ?TRACE_AUTHN_PROVIDER("sasl_kerberos_step_failed", #{
+                 reason => Reason,
+diff --git a/apps/emqx_auth_kerberos/test/emqx_authn_kerberos_SUITE.erl b/apps/emqx_auth_kerberos/test/emqx_authn_kerberos_SUITE.erl
+index 0c353a6c3d9..b2fb58c18dd 100644
+--- a/apps/emqx_auth_kerberos/test/emqx_authn_kerberos_SUITE.erl
++++ b/apps/emqx_auth_kerberos/test/emqx_authn_kerberos_SUITE.erl
+@@ -108,6 +108,7 @@ t_authenticate(_Config) ->
+     Args = emqx_authn_kerberos_client:auth_args(?CLI_KEYTAB_FILE, ?CLI_PRINCIPAL),
+     {ok, C} = emqtt:start_link(
+         #{
++            clientid => <<"kerberos-test">>,
+             host => ?HOST,
+             port => ?PORT,
+             proto_ver => v5,
+@@ -119,7 +120,14 @@ t_authenticate(_Config) ->
+         }
+     ),
+     ?assertMatch({ok, _}, emqtt:connect(C)),
+-    ok.
++    ?assertMatch(
++        #{
++            clientinfo := #{username := <<"krb_authn_cli">>},
++            conninfo := #{username := <<"krb_authn_cli">>}
++        },
++        emqx_cm:get_chan_info(<<"kerberos-test">>)
++    ),
++    ok = emqtt:disconnect(C).
+ 
+ t_authenticate_bad_method(_Config) ->
+     _ = init_auth(),
+diff --git a/apps/emqx_auth_mnesia/test/emqx_authn_scram_mnesia_SUITE.erl b/apps/emqx_auth_mnesia/test/emqx_authn_scram_mnesia_SUITE.erl
+index ef7cdf362ae..e567847d320 100644
+--- a/apps/emqx_auth_mnesia/test/emqx_authn_scram_mnesia_SUITE.erl
++++ b/apps/emqx_auth_mnesia/test/emqx_authn_scram_mnesia_SUITE.erl
+@@ -426,7 +426,7 @@ test_is_superuser(UserInfo, ExpectedIsSuperuser) ->
+     Config = config(),
+     {ok, State} = emqx_authn_scram_mnesia:create(<<"id">>, Config),
+ 
+-    Username = <<"u">>,
++    Username = <<"u,=">>,
+     Password = <<"p">>,
+ 
+     UserInfo0 = UserInfo#{
+@@ -436,7 +436,7 @@ test_is_superuser(UserInfo, ExpectedIsSuperuser) ->
+ 
+     {ok, _} = emqx_authn_scram_mnesia:add_user(UserInfo0, State),
+ 
+-    ClientFirstMessage = sasl_auth_scram:client_first_message(Username),
++    ClientFirstMessage = sasl_auth_scram:client_first_message(<<"u=2C=3D">>),
+ 
+     {continue, ServerFirstMessage, ServerCache} =
+         emqx_authn_scram_mnesia:authenticate(
+@@ -472,7 +472,7 @@ test_is_superuser(UserInfo, ExpectedIsSuperuser) ->
+         ServerFinalMessage, ClientCache#{algorithm => sha512}
+     ),
+ 
+-    ?assertMatch(#{is_superuser := ExpectedIsSuperuser}, UserInfo1),
++    ?assertMatch(#{is_superuser := ExpectedIsSuperuser, authn_identity := Username}, UserInfo1),
+ 
+     ok = emqx_authn_scram_mnesia:destroy(State).
+ 
+diff --git a/apps/emqx_utils/src/emqx_utils_scram.erl b/apps/emqx_utils/src/emqx_utils_scram.erl
+index 5a5d7a12c35..57cb4d66154 100644
+--- a/apps/emqx_utils/src/emqx_utils_scram.erl
++++ b/apps/emqx_utils/src/emqx_utils_scram.erl
+@@ -46,12 +46,18 @@ ensure_auth_method(_AuthMethod, _AuthData, _Conf) ->
+ check_client_first_message(
+     Bin, _Cache, #{iteration_count := IterationCount}, RetrieveFun, OnErrFun
+ ) ->
++    Retrieve = fun(Username) ->
++        case RetrieveFun(Username) of
++            {ok, UserInfo} -> {ok, UserInfo#{authn_identity => Username}};
++            Error -> Error
++        end
++    end,
+     case
+         sasl_auth_scram:check_client_first_message(
+             Bin,
+             #{
+                 iteration_count => IterationCount,
+-                retrieve => RetrieveFun
++                retrieve => Retrieve
+             }
+         )
+     of
+@@ -64,7 +70,9 @@ check_client_first_message(
+             {error, not_authorized}
+     end.
+ 
+-check_client_final_message(Bin, Cache, #{algorithm := Alg}, OnErrFun, ResultKeys) ->
++check_client_final_message(
++    Bin, #{authn_identity := _} = Cache, #{algorithm := Alg}, OnErrFun, ResultKeys
++) ->
+     case
+         sasl_auth_scram:check_client_final_message(
+             Bin,
+@@ -72,8 +80,11 @@ check_client_final_message(Bin, Cache, #{algorithm := Alg}, OnErrFun, ResultKeys
+         )
+     of
+         {ok, ServerFinalMessage} ->
+-            {ok, maps:with(ResultKeys, Cache), ServerFinalMessage};
++            {ok, maps:with([authn_identity | ResultKeys], Cache), ServerFinalMessage};
+         {error, Reason} ->
+             OnErrFun("check_client_final_message_error", Reason),
+             {error, not_authorized}
+-    end.
++    end;
++check_client_final_message(_Bin, _Cache, _Conf, OnErrFun, _ResultKeys) ->
++    OnErrFun("check_client_final_message_error", missing_identity),
++    {error, not_authorized}.
+diff --git a/changes/ee/fix-20395.en.md b/changes/ee/fix-20395.en.md
+new file mode 100644
+index 00000000000..7fcbc36b3a9
+--- /dev/null
++++ b/changes/ee/fix-20395.en.md
+@@ -0,0 +1 @@
++MQTT sessions now use the username authenticated by SCRAM or Kerberos. A supplied MQTT username must match that identity, including during re-authentication.
+diff --git a/mix.exs b/mix.exs
+index da7ed0ce3f2..60d50fa5f59 100644
+--- a/mix.exs
++++ b/mix.exs
+@@ -224,7 +224,7 @@ defmodule EMQXUmbrella.MixProject do
+ 
+   # in conflict by emqx_connector and system_monitor
+   def common_dep(:epgsql), do: {:epgsql, github: "emqx/epgsql", tag: "4.7.1.5", override: true}
+-  def common_dep(:sasl_auth), do: {:sasl_auth, "2.3.3", override: true}
++  def common_dep(:sasl_auth), do: {:sasl_auth, "2.4.0", override: true}
+   def common_dep(:gen_rpc), do: {:gen_rpc, github: "emqx/gen_rpc", tag: "4.0.4", override: true}
+ 
+   def common_dep(:system_monitor),
+
+From a76090f0143db6830be4c7ebfc776518ad3d642d Mon Sep 17 00:00:00 2001
+From: zmstone <zmstone@gmail.com>
+Date: Tue, 8 Dec 2026 20:56:20 +0000
+Subject: [PATCH 780/801] refactor(authn): validate the CONNECT username inside
+ enhanced authenticators
+
+Let each provider return its final decision before the authentication chain updates its metrics. Keep the decoded SCRAM name in handshake state and use the canonical Cyrus name when GSSAPI completes.
+---
+ apps/emqx/src/emqx_access_control.erl         | 25 ++-----------
+ apps/emqx/src/emqx_channel.erl                | 26 ++++++-------
+ apps/emqx/test/emqx_access_control_SUITE.erl  | 26 -------------
+ apps/emqx/test/emqx_channel_SUITE.erl         | 12 +++++-
+ .../src/emqx_authn/emqx_authn_utils.erl       | 37 +++++++++++++++++++
+ .../test/emqx_authn/emqx_authn_test_lib.erl   |  9 ++++-
+ .../src/emqx_authn_scram_restapi.erl          | 17 ++-------
+ .../test/emqx_authn_scram_restapi_SUITE.erl   |  6 ++-
+ .../src/emqx_authn_kerberos.erl               | 14 +++----
+ .../test/emqx_authn_kerberos_SUITE.erl        |  2 +-
+ apps/emqx_auth_mnesia/mix.exs                 |  2 +-
+ .../src/emqx_authn_scram_mnesia.erl           | 17 ++-------
+ .../test/emqx_authn_scram_mnesia_SUITE.erl    | 28 ++++++++------
+ apps/emqx_utils/src/emqx_utils_scram.erl      | 19 ++--------
+ 14 files changed, 111 insertions(+), 129 deletions(-)
+
+diff --git a/apps/emqx/src/emqx_access_control.erl b/apps/emqx/src/emqx_access_control.erl
+index 36fbfd12e55..95d8533916f 100644
+--- a/apps/emqx/src/emqx_access_control.erl
++++ b/apps/emqx/src/emqx_access_control.erl
+@@ -26,7 +26,6 @@
+     }.
+ 
+ -type authn_result() :: #{
+-    authn_identity => binary(),
+     is_superuser => boolean(),
+     client_attrs => #{binary() => binary()},
+     clientid_override => binary(),
+@@ -109,9 +108,11 @@ authenticate(Credential) ->
+                     on_authentication_complete_success(Credential, NotSuperUser, ok),
+                     {ok, NotSuperUser};
+                 {ok, AuthResult} = OkResult ->
+-                    complete_authentication(Credential, AuthResult, OkResult);
++                    on_authentication_complete_success(Credential, AuthResult, ok),
++                    OkResult;
+                 {ok, AuthResult, _AuthData} = OkResult ->
+-                    complete_authentication(Credential, AuthResult, OkResult);
++                    on_authentication_complete_success(Credential, AuthResult, ok),
++                    OkResult;
+                 {error, Reason} = Error ->
+                     on_authentication_complete_error(Credential, Reason),
+                     Error;
+@@ -341,24 +342,6 @@ inc_authn_metrics(anonymous) ->
+     emqx_metrics:inc('authentication.success.anonymous'),
+     emqx_metrics:inc('authentication.success').
+ 
+-complete_authentication(Credential, AuthResult, OkResult) ->
+-    case matches_authn_identity(Credential, AuthResult) of
+-        true ->
+-            on_authentication_complete_success(Credential, AuthResult, ok),
+-            OkResult;
+-        false ->
+-            Reason = enhanced_auth_username_mismatch,
+-            on_authentication_complete_error(Credential, Reason),
+-            {error, Reason}
+-    end.
+-
+-%% The CONNECT username is the name on the wire. Credential.username may come from a certificate.
+-matches_authn_identity(Credential, #{authn_identity := Identity}) ->
+-    Username = maps:get(connect_username, Credential, undefined),
+-    is_binary(Identity) andalso Identity =/= <<>> andalso Identity =:= Username;
+-matches_authn_identity(_Credential, _AuthResult) ->
+-    true.
+-
+ on_authentication_complete_no_hooks(#{enable_authn := false} = Credential, Extra) ->
+     on_authentication_complete_success(Credential, Extra, anonymous),
+     {ok, Extra};
+diff --git a/apps/emqx/src/emqx_channel.erl b/apps/emqx/src/emqx_channel.erl
+index dfebeae682f..01e5bf18d56 100644
+--- a/apps/emqx/src/emqx_channel.erl
++++ b/apps/emqx/src/emqx_channel.erl
+@@ -2491,17 +2491,23 @@ authentication_pipeline(Credential, Channel) ->
+     ).
+ 
+ do_authenticate(
+-    #{auth_method := AuthMethod} = Credential0, #channel{conninfo = ConnInfo} = Channel
++    #{auth_method := AuthMethod} = Credential0,
++    #channel{conninfo = ConnInfo, clientinfo = ClientInfo} = Channel
+ ) ->
++    %% The session username may have been mapped from the client certificate.
+     Credential = Credential0#{connect_username => maps:get(username, ConnInfo, undefined)},
+     Properties = #{'Authentication-Method' => AuthMethod},
+     case emqx_access_control:authenticate(Credential) of
+         {ok, AuthResult} ->
+-            complete_enhanced_auth(AuthResult, Properties, Channel);
++            {ok, Properties, Channel#channel{
++                clientinfo = merge_auth_result(ClientInfo, AuthResult),
++                auth_cache = #{}
++            }};
+         {ok, AuthResult, AuthData} ->
+-            complete_enhanced_auth(
+-                AuthResult, Properties#{'Authentication-Data' => AuthData}, Channel
+-            );
++            {ok, Properties#{'Authentication-Data' => AuthData}, Channel#channel{
++                clientinfo = merge_auth_result(ClientInfo, AuthResult),
++                auth_cache = #{}
++            }};
+         {continue, AuthCache} ->
+             {continue, Properties, Channel#channel{auth_cache = AuthCache}};
+         {continue, AuthData, AuthCache} ->
+@@ -2521,16 +2527,6 @@ do_authenticate(Credential, #channel{clientinfo = ClientInfo} = Channel) ->
+             {error, emqx_reason_codes:connack_error(Reason)}
+     end.
+ 
+-complete_enhanced_auth(#{authn_identity := _} = AuthResult, Properties, Channel) ->
+-    complete_enhanced_auth(
+-        maps:without([authn_identity, username], AuthResult), Properties, Channel
+-    );
+-complete_enhanced_auth(AuthResult, Properties, #channel{clientinfo = ClientInfo} = Channel) ->
+-    {ok, Properties, Channel#channel{
+-        clientinfo = merge_auth_result(ClientInfo, AuthResult),
+-        auth_cache = #{}
+-    }}.
+-
+ log_auth_failure(Reason) ->
+     log_auth_failure(Reason, #{}).
+ 
+diff --git a/apps/emqx/test/emqx_access_control_SUITE.erl b/apps/emqx/test/emqx_access_control_SUITE.erl
+index 45e2fba8b38..51a4476c7e1 100644
+--- a/apps/emqx/test/emqx_access_control_SUITE.erl
++++ b/apps/emqx/test/emqx_access_control_SUITE.erl
+@@ -46,29 +46,6 @@ t_authenticate(_) ->
+     ),
+     ?assertMatch({ok, _}, emqx_access_control:authenticate(ClientInfo#{enable_authn => false})).
+ 
+--doc "An identity-bearing result requires a matching CONNECT username even when the caller omits the auth method.".
+-t_authn_identity_requires_connect_username(_) ->
+-    Username = <<"test-user">>,
+-    Credential = clientinfo(#{username => Username}),
+-    Hook = {?MODULE, return_authn_identity, [Username]},
+-    ok = emqx_hooks:put('client.authenticate', Hook, ?HP_AUTHN),
+-    try
+-        Mismatch = {error, enhanced_auth_username_mismatch},
+-        ?assertEqual(Mismatch, emqx_access_control:authenticate(Credential)),
+-        ?assertEqual(
+-            Mismatch, emqx_access_control:authenticate(Credential#{auth_method => <<"method">>})
+-        ),
+-        ?assertEqual(
+-            Mismatch, emqx_access_control:authenticate(Credential#{connect_username => <<"other">>})
+-        ),
+-        ?assertEqual(
+-            {ok, #{authn_identity => Username}},
+-            emqx_access_control:authenticate(Credential#{connect_username => Username})
+-        )
+-    after
+-        ok = emqx_hooks:del('client.authenticate', {?MODULE, return_authn_identity})
+-    end.
+-
+ t_authorize(_) ->
+     ?assertEqual(allow, emqx_access_control:authorize(clientinfo(), ?AUTHZ_PUBLISH, <<"t">>)).
+ 
+@@ -135,9 +112,6 @@ t_quick_deny_anonymous(_) ->
+ %% Helper functions
+ %%--------------------------------------------------------------------
+ 
+-return_authn_identity(_Credential, _Acc, Identity) ->
+-    {stop, {ok, #{authn_identity => Identity}}}.
+-
+ authz_stub(_Client, _Action, ValidTopic, _DefaultResult, ValidTopic) -> {stop, #{result => allow}};
+ authz_stub(_Client, _Action, _Topic, _DefaultResult, _ValidTopic) -> {stop, #{result => deny}}.
+ 
+diff --git a/apps/emqx/test/emqx_channel_SUITE.erl b/apps/emqx/test/emqx_channel_SUITE.erl
+index d05deb12026..d1f0a6608a4 100644
+--- a/apps/emqx/test/emqx_channel_SUITE.erl
++++ b/apps/emqx/test/emqx_channel_SUITE.erl
+@@ -230,7 +230,7 @@ t_enhanced_auth_username(_) ->
+     mock_cm_open_session(),
+     Identity = <<"scram-user">>,
+     Props = #{'Authentication-Method' => <<"method">>},
+-    {ok, Agent} = emqx_utils_agent:start_link({stop, {ok, #{authn_identity => Identity}}}),
++    {ok, Agent} = emqx_utils_agent:start_link({stop, {error, enhanced_auth_username_mismatch}}),
+     ok = emqx_hooks:add(
+         'client.authenticate', {?MODULE, authenticate_continue, [self(), Agent]}, ?HP_HIGHEST
+     ),
+@@ -247,21 +247,28 @@ t_enhanced_auth_username(_) ->
+                 ?assertMatch(
+                     {shutdown, not_authorized, ?CONNACK_PACKET(?RC_NOT_AUTHORIZED), _},
+                     Connect(Username, Identity)
++                ),
++                ?assertReceive(
++                    {authenticate, #{connect_username := Username, username := Identity}}
+                 )
+             end,
+             [undefined, <<>>, <<"other">>]
+         ),
++        ok = emqx_utils_agent:set(Agent, {stop, {ok, #{}}}),
+         Resolved = <<"certificate-user">>,
+         {continue, _, Channel1} = Connect(Identity, Resolved),
++        ?assertReceive({authenticate, #{connect_username := Identity, username := Resolved}}),
+         ?assertMatch(#{username := Identity}, emqx_channel:info(conninfo, Channel1)),
+         ?assertMatch(#{username := Resolved}, emqx_channel:info(clientinfo, Channel1)),
+         Reauth = ?AUTH_PACKET(?RC_RE_AUTHENTICATE, Props),
+         ?assertMatch({ok, ?AUTH_PACKET(?RC_SUCCESS), _}, emqx_channel:handle_in(Reauth, Channel1)),
++        ?assertReceive({authenticate, #{connect_username := Identity, username := Resolved}}),
+         ok = emqx_utils_agent:set(Agent, {stop, {continue, #{}}}),
+         {ok, ?AUTH_PACKET(?RC_CONTINUE_AUTHENTICATION), Channel2} = emqx_channel:handle_in(
+             Reauth, Channel1
+         ),
+-        ok = emqx_utils_agent:set(Agent, {stop, {ok, #{authn_identity => Resolved}, <<>>}}),
++        ?assertReceive({authenticate, #{connect_username := Identity, username := Resolved}}),
++        ok = emqx_utils_agent:set(Agent, {stop, {error, enhanced_auth_username_mismatch}}),
+         Reports = emqx_cth_log_capture:capture(debug, fun() ->
+             ?assertMatch(
+                 {ok, [{outgoing, ?DISCONNECT_PACKET(?RC_NOT_AUTHORIZED)}, {close, not_authorized}],
+@@ -269,6 +276,7 @@ t_enhanced_auth_username(_) ->
+                 emqx_channel:handle_in(?AUTH_PACKET(?RC_CONTINUE_AUTHENTICATION, Props), Channel2)
+             )
+         end),
++        ?assertReceive({authenticate, #{connect_username := Identity, username := Resolved}}),
+         ?assertMatch(
+             [#{reason := enhanced_auth_username_mismatch, auth_method := <<"method">>}],
+             [Report || #{msg := authentication_failure} = Report <- Reports]
+diff --git a/apps/emqx_auth/src/emqx_authn/emqx_authn_utils.erl b/apps/emqx_auth/src/emqx_authn/emqx_authn_utils.erl
+index 33404fa0c12..276fbc81cd8 100644
+--- a/apps/emqx_auth/src/emqx_authn/emqx_authn_utils.erl
++++ b/apps/emqx_auth/src/emqx_authn/emqx_authn_utils.erl
+@@ -12,6 +12,8 @@
+     update_resource/5,
+     init_state/2,
+     cleanup_resource_config/2,
++    authenticate_scram/5,
++    check_connect_username/3,
+     check_password_from_selected_map/3,
+     parse_deep/1,
+     parse_str/1,
+@@ -38,6 +40,41 @@
+ %% APIs
+ %%--------------------------------------------------------------------
+ 
++authenticate_scram(
++    #{auth_method := Method, auth_data := Data, auth_cache := Cache} = Credential,
++    Config,
++    RetrieveFun,
++    OnErrFun,
++    ResultKeys
++) ->
++    Retrieve = fun(Username) ->
++        case RetrieveFun(Username) of
++            {ok, UserInfo} -> {ok, UserInfo#{scram_username => Username}};
++            Error -> Error
++        end
++    end,
++    case
++        emqx_utils_scram:authenticate(Method, Data, Cache, Config, Retrieve, OnErrFun, ResultKeys)
++    of
++        {ok, _, _} = Success ->
++            check_connect_username(Credential, maps:get(scram_username, Cache, undefined), Success);
++        Other ->
++            Other
++    end;
++authenticate_scram(_Credential, _Config, _RetrieveFun, _OnErrFun, _ResultKeys) ->
++    ignore.
++
++-spec check_connect_username(map(), binary() | undefined, Success) ->
++    Success | {error, enhanced_auth_username_mismatch}
++when
++    Success :: {ok, map(), binary()}.
++check_connect_username(#{connect_username := Name}, Name, Success) when
++    is_binary(Name), Name =/= <<>>
++->
++    Success;
++check_connect_username(_Credential, _Name, _Success) ->
++    {error, enhanced_auth_username_mismatch}.
++
+ create_resource(Module, ResourceConfig, #{resource_id := ResourceId} = State, Mechanism, Backend) ->
+     maybe
+         OwnerId = owner_id(Mechanism, Backend),
+diff --git a/apps/emqx_auth/test/emqx_authn/emqx_authn_test_lib.erl b/apps/emqx_auth/test/emqx_authn/emqx_authn_test_lib.erl
+index 70d86d83fe8..cafd59028c7 100644
+--- a/apps/emqx_auth/test/emqx_authn/emqx_authn_test_lib.erl
++++ b/apps/emqx_auth/test/emqx_authn/emqx_authn_test_lib.erl
+@@ -121,11 +121,14 @@ scram_client_callbacks(Username, Password) ->
+     end,
+     #{init => {Init, []}, handle_auth => Handle}.
+ 
+-assert_authn_username_mismatch(Callbacks) ->
++assert_authn_username_mismatch(AuthenticatorId, Callbacks) ->
+     Hook = 'client.check_authn_complete',
+     ClientId = <<"username-mismatch-test">>,
+     ok = emqx_hooks:add(Hook, {?MODULE, record_authn_result, [ClientId, self()]}, ?HP_HIGHEST),
+     on_exit(fun() -> emqx_hooks:del(Hook, {?MODULE, record_authn_result}) end),
++    MetricsId = emqx_authn_chains:metrics_id(?GLOBAL, AuthenticatorId),
++    Counters = fun() -> emqx_metrics_worker:get_counters(authn_metrics, MetricsId) end,
++    #{success := ProviderSuccess, failed := ProviderFailed} = Counters(),
+     Success = emqx_metrics:val('authentication.success'),
+     Failure = emqx_metrics:val('authentication.failure'),
+     {ok, Client} = emqtt:start_link(#{
+@@ -140,7 +143,9 @@ assert_authn_username_mismatch(Callbacks) ->
+         ?assertReceive({authn_complete, enhanced_auth_username_mismatch}),
+         ?assertNotReceive({authn_complete, _}, 0),
+         ?assertEqual(Success, emqx_metrics:val('authentication.success')),
+-        ?assertEqual(Failure + 1, emqx_metrics:val('authentication.failure'))
++        ?assertEqual(Failure + 1, emqx_metrics:val('authentication.failure')),
++        ExpectedFailures = ProviderFailed + 1,
++        ?assertMatch(#{success := ProviderSuccess, failed := ExpectedFailures}, Counters())
+     after
+         catch emqtt:stop(Client)
+     end.
+diff --git a/apps/emqx_auth_http/src/emqx_authn_scram_restapi.erl b/apps/emqx_auth_http/src/emqx_authn_scram_restapi.erl
+index ca7c05e58b0..637320286b1 100644
+--- a/apps/emqx_auth_http/src/emqx_authn_scram_restapi.erl
++++ b/apps/emqx_auth_http/src/emqx_authn_scram_restapi.erl
+@@ -69,14 +69,7 @@ update(Config0, #{resource_id := ResourceId} = _State) ->
+         {ok, State}
+     end.
+ 
+-authenticate(
+-    #{
+-        auth_method := AuthMethod,
+-        auth_data := AuthData,
+-        auth_cache := AuthCache
+-    } = Credential,
+-    State
+-) ->
++authenticate(Credential, State) ->
+     RetrieveFun = fun(Username) ->
+         retrieve(Credential#{username => Username}, State)
+     end,
+@@ -85,11 +78,9 @@ authenticate(
+             reason => Reason
+         })
+     end,
+-    emqx_utils_scram:authenticate(
+-        AuthMethod, AuthData, AuthCache, State, RetrieveFun, OnErrFun, ?AUTHN_DATA_FIELDS
+-    );
+-authenticate(_Credential, _State) ->
+-    ignore.
++    emqx_authn_utils:authenticate_scram(
++        Credential, State, RetrieveFun, OnErrFun, ?AUTHN_DATA_FIELDS
++    ).
+ 
+ destroy(#{resource_id := ResourceId}) ->
+     _ = emqx_resource:remove_local(ResourceId),
+diff --git a/apps/emqx_auth_http/test/emqx_authn_scram_restapi_SUITE.erl b/apps/emqx_auth_http/test/emqx_authn_scram_restapi_SUITE.erl
+index 8a5e7b33964..7c849e758c9 100644
+--- a/apps/emqx_auth_http/test/emqx_authn_scram_restapi_SUITE.erl
++++ b/apps/emqx_auth_http/test/emqx_authn_scram_restapi_SUITE.erl
+@@ -191,7 +191,7 @@ t_authenticate_username_mismatch(_Config) ->
+     set_user_handler(<<"scram-user">>, <<"password">>),
+     init_auth(),
+     Callbacks = emqx_authn_test_lib:scram_client_callbacks(<<"scram-user">>, <<"password">>),
+-    emqx_authn_test_lib:assert_authn_username_mismatch(Callbacks).
++    emqx_authn_test_lib:assert_authn_username_mismatch(<<"scram:http">>, Callbacks).
+ 
+ t_authenticate_bad_props(_Config) ->
+     Username = <<"u">>,
+@@ -380,7 +380,7 @@ t_auth_expire(_Config) ->
+     timer:sleep(WaitTime),
+     ?assertEqual(false, erlang:is_process_alive(Pid)).
+ 
+-t_is_superuser() ->
++t_is_superuser(_Config) ->
+     State = init_auth(),
+     ok = test_is_superuser(State, false),
+     ok = test_is_superuser(State, true),
+@@ -397,6 +397,7 @@ test_is_superuser(State, ExpectedIsSuperuser) ->
+     {continue, ServerFirstMessage, ServerCache} =
+         emqx_authn_scram_restapi:authenticate(
+             #{
++                connect_username => Username,
+                 auth_method => <<"SCRAM-SHA-512">>,
+                 auth_data => ClientFirstMessage,
+                 auth_cache => #{}
+@@ -417,6 +418,7 @@ test_is_superuser(State, ExpectedIsSuperuser) ->
+     {ok, UserInfo1, ServerFinalMessage} =
+         emqx_authn_scram_restapi:authenticate(
+             #{
++                connect_username => Username,
+                 auth_method => <<"SCRAM-SHA-512">>,
+                 auth_data => ClientFinalMessage,
+                 auth_cache => ServerCache
+diff --git a/apps/emqx_auth_kerberos/src/emqx_authn_kerberos.erl b/apps/emqx_auth_kerberos/src/emqx_authn_kerberos.erl
+index 24724b4ff1d..a1106faf877 100644
+--- a/apps/emqx_auth_kerberos/src/emqx_authn_kerberos.erl
++++ b/apps/emqx_auth_kerberos/src/emqx_authn_kerberos.erl
+@@ -60,16 +60,16 @@ authenticate(
+         auth_method := ?AUTHN_METHOD,
+         auth_data := AuthData,
+         auth_cache := AuthCache
+-    },
++    } = Credential,
+     #{principal := Principal}
+ ) when AuthData =/= undefined ->
+     case AuthCache of
+         #{sasl_conn := SaslConn} ->
+-            auth_continue(SaslConn, AuthData);
++            auth_continue(SaslConn, AuthData, Credential);
+         _ ->
+             case auth_new(Principal) of
+                 {ok, SaslConn} ->
+-                    auth_begin(SaslConn, AuthData);
++                    auth_begin(SaslConn, AuthData, Credential);
+                 Error ->
+                     Error
+             end
+@@ -101,13 +101,13 @@ auth_new(Principal) ->
+             {error, not_authorized}
+     end.
+ 
+-auth_begin(SaslConn, ClientToken) ->
++auth_begin(SaslConn, ClientToken, Credential) ->
+     case sasl_auth:server_start(SaslConn, ClientToken) of
+         {ok, {sasl_continue, ServerToken}} ->
+             {continue, ServerToken, #{sasl_conn => SaslConn}};
+         {ok, {sasl_ok, ServerToken, Username}} ->
+             sasl_auth:server_done(SaslConn),
+-            {ok, #{authn_identity => Username}, ServerToken};
++            emqx_authn_utils:check_connect_username(Credential, Username, {ok, #{}, ServerToken});
+         Reason ->
+             ?TRACE_AUTHN_PROVIDER("sasl_kerberos_start_failed", #{
+                 reason => Reason,
+@@ -117,13 +117,13 @@ auth_begin(SaslConn, ClientToken) ->
+             {error, not_authorized}
+     end.
+ 
+-auth_continue(SaslConn, ClientToken) ->
++auth_continue(SaslConn, ClientToken, Credential) ->
+     case sasl_auth:server_step(SaslConn, ClientToken) of
+         {ok, {sasl_continue, ServerToken}} ->
+             {continue, ServerToken, #{sasl_conn => SaslConn}};
+         {ok, {sasl_ok, ServerToken, Username}} ->
+             sasl_auth:server_done(SaslConn),
+-            {ok, #{authn_identity => Username}, ServerToken};
++            emqx_authn_utils:check_connect_username(Credential, Username, {ok, #{}, ServerToken});
+         Reason ->
+             ?TRACE_AUTHN_PROVIDER("sasl_kerberos_step_failed", #{
+                 reason => Reason,
+diff --git a/apps/emqx_auth_kerberos/test/emqx_authn_kerberos_SUITE.erl b/apps/emqx_auth_kerberos/test/emqx_authn_kerberos_SUITE.erl
+index 8344f2cd64c..7a6ca9b1fdc 100644
+--- a/apps/emqx_auth_kerberos/test/emqx_authn_kerberos_SUITE.erl
++++ b/apps/emqx_auth_kerberos/test/emqx_authn_kerberos_SUITE.erl
+@@ -138,7 +138,7 @@ t_authenticate_username_mismatch(_Config) ->
+         init => {fun emqx_authn_kerberos_client:auth_init/1, Args},
+         handle_auth => fun emqx_authn_kerberos_client:auth_handle/3
+     },
+-    emqx_authn_test_lib:assert_authn_username_mismatch(Callbacks).
++    emqx_authn_test_lib:assert_authn_username_mismatch(<<"gssapi:kerberos">>, Callbacks).
+ 
+ t_authenticate_bad_method(_Config) ->
+     _ = init_auth(),
+diff --git a/apps/emqx_auth_mnesia/mix.exs b/apps/emqx_auth_mnesia/mix.exs
+index 72e9c50ea07..8f9ece0a5cd 100644
+--- a/apps/emqx_auth_mnesia/mix.exs
++++ b/apps/emqx_auth_mnesia/mix.exs
+@@ -5,7 +5,7 @@ defmodule EMQXAuthMnesia.MixProject do
+   def project do
+     [
+       app: :emqx_auth_mnesia,
+-      version: "6.0.3",
++      version: "6.0.4",
+       build_path: "../../_build",
+       # config_path: "../../config/config.exs",
+       erlc_options: UMP.erlc_options(),
+diff --git a/apps/emqx_auth_mnesia/src/emqx_authn_scram_mnesia.erl b/apps/emqx_auth_mnesia/src/emqx_authn_scram_mnesia.erl
+index 6dd38200d77..2e365039cde 100644
+--- a/apps/emqx_auth_mnesia/src/emqx_authn_scram_mnesia.erl
++++ b/apps/emqx_auth_mnesia/src/emqx_authn_scram_mnesia.erl
+@@ -113,14 +113,7 @@ create(
+ update(Config, #{user_group := ID}) ->
+     create(ID, Config).
+ 
+-authenticate(
+-    #{
+-        auth_method := AuthMethod,
+-        auth_data := AuthData,
+-        auth_cache := AuthCache
+-    },
+-    State
+-) ->
++authenticate(Credential, State) ->
+     RetrieveFun = fun(Username) ->
+         retrieve(Username, State)
+     end,
+@@ -129,11 +122,9 @@ authenticate(
+             reason => Reason
+         })
+     end,
+-    emqx_utils_scram:authenticate(
+-        AuthMethod, AuthData, AuthCache, State, RetrieveFun, OnErrFun, [is_superuser]
+-    );
+-authenticate(_Credential, _State) ->
+-    ignore.
++    emqx_authn_utils:authenticate_scram(
++        Credential, State, RetrieveFun, OnErrFun, [is_superuser]
++    ).
+ 
+ destroy(#{user_group := UserGroup}) ->
+     trans(fun ?MODULE:do_destroy/1, [UserGroup]).
+diff --git a/apps/emqx_auth_mnesia/test/emqx_authn_scram_mnesia_SUITE.erl b/apps/emqx_auth_mnesia/test/emqx_authn_scram_mnesia_SUITE.erl
+index 907590ce02a..acdb45caf53 100644
+--- a/apps/emqx_auth_mnesia/test/emqx_authn_scram_mnesia_SUITE.erl
++++ b/apps/emqx_auth_mnesia/test/emqx_authn_scram_mnesia_SUITE.erl
+@@ -152,7 +152,7 @@ t_authenticate(_Config) ->
+ t_authenticate_username_mismatch(_Config) ->
+     init_auth(<<"scram-user">>, <<"password">>, sha512),
+     Callbacks = emqx_authn_test_lib:scram_client_callbacks(<<"scram-user">>, <<"password">>),
+-    emqx_authn_test_lib:assert_authn_username_mismatch(Callbacks).
++    emqx_authn_test_lib:assert_authn_username_mismatch(<<"scram:built_in_database">>, Callbacks).
+ 
+ t_authenticate_bad_props(_Config) ->
+     Algorithm = sha512,
+@@ -452,6 +452,7 @@ test_is_superuser(UserInfo, ExpectedIsSuperuser) ->
+     {continue, ServerFirstMessage, ServerCache} =
+         emqx_authn_scram_mnesia:authenticate(
+             #{
++                connect_username => Username,
+                 auth_method => <<"SCRAM-SHA-512">>,
+                 auth_data => ClientFirstMessage,
+                 auth_cache => #{}
+@@ -469,21 +470,26 @@ test_is_superuser(UserInfo, ExpectedIsSuperuser) ->
+             }
+         ),
+ 
+-    {ok, UserInfo1, ServerFinalMessage} =
+-        emqx_authn_scram_mnesia:authenticate(
+-            #{
+-                auth_method => <<"SCRAM-SHA-512">>,
+-                auth_data => ClientFinalMessage,
+-                auth_cache => ServerCache
+-            },
+-            State
+-        ),
++    FinalCredential = #{
++        auth_method => <<"SCRAM-SHA-512">>,
++        auth_data => ClientFinalMessage,
++        auth_cache => ServerCache
++    },
++    Mismatch = {error, enhanced_auth_username_mismatch},
++    ?assertEqual(Mismatch, emqx_authn_scram_mnesia:authenticate(FinalCredential, State)),
++    ?assertEqual(
++        Mismatch,
++        emqx_authn_scram_mnesia:authenticate(FinalCredential#{connect_username => <<>>}, State)
++    ),
++    {ok, UserInfo1, ServerFinalMessage} = emqx_authn_scram_mnesia:authenticate(
++        FinalCredential#{connect_username => Username}, State
++    ),
+ 
+     ok = sasl_auth_scram:check_server_final_message(
+         ServerFinalMessage, ClientCache#{algorithm => sha512}
+     ),
+ 
+-    ?assertMatch(#{is_superuser := ExpectedIsSuperuser, authn_identity := Username}, UserInfo1),
++    ?assertEqual(#{is_superuser => ExpectedIsSuperuser}, UserInfo1),
+ 
+     ok = emqx_authn_scram_mnesia:destroy(State).
+ 
+diff --git a/apps/emqx_utils/src/emqx_utils_scram.erl b/apps/emqx_utils/src/emqx_utils_scram.erl
+index 57cb4d66154..5a5d7a12c35 100644
+--- a/apps/emqx_utils/src/emqx_utils_scram.erl
++++ b/apps/emqx_utils/src/emqx_utils_scram.erl
+@@ -46,18 +46,12 @@ ensure_auth_method(_AuthMethod, _AuthData, _Conf) ->
+ check_client_first_message(
+     Bin, _Cache, #{iteration_count := IterationCount}, RetrieveFun, OnErrFun
+ ) ->
+-    Retrieve = fun(Username) ->
+-        case RetrieveFun(Username) of
+-            {ok, UserInfo} -> {ok, UserInfo#{authn_identity => Username}};
+-            Error -> Error
+-        end
+-    end,
+     case
+         sasl_auth_scram:check_client_first_message(
+             Bin,
+             #{
+                 iteration_count => IterationCount,
+-                retrieve => Retrieve
++                retrieve => RetrieveFun
+             }
+         )
+     of
+@@ -70,9 +64,7 @@ check_client_first_message(
+             {error, not_authorized}
+     end.
+ 
+-check_client_final_message(
+-    Bin, #{authn_identity := _} = Cache, #{algorithm := Alg}, OnErrFun, ResultKeys
+-) ->
++check_client_final_message(Bin, Cache, #{algorithm := Alg}, OnErrFun, ResultKeys) ->
+     case
+         sasl_auth_scram:check_client_final_message(
+             Bin,
+@@ -80,11 +72,8 @@ check_client_final_message(
+         )
+     of
+         {ok, ServerFinalMessage} ->
+-            {ok, maps:with([authn_identity | ResultKeys], Cache), ServerFinalMessage};
++            {ok, maps:with(ResultKeys, Cache), ServerFinalMessage};
+         {error, Reason} ->
+             OnErrFun("check_client_final_message_error", Reason),
+             {error, not_authorized}
+-    end;
+-check_client_final_message(_Bin, _Cache, _Conf, OnErrFun, _ResultKeys) ->
+-    OnErrFun("check_client_final_message_error", missing_identity),
+-    {error, not_authorized}.
++    end.
+
+From 357087048641e9a652806b275cb19f0968cbb9f9 Mon Sep 17 00:00:00 2001
+From: zmstone <zmstone@gmail.com>
+Date: Wed, 9 Dec 2026 09:06:09 +0000
+Subject: [PATCH 785/801] fix(authn): match enhanced authentication against the
+ MQTT session username
+
+Use the username already selected for the session on CONNECT and re-authentication. Clients using a certificate mapping must prove the certificate-derived username with SCRAM or Kerberos.
+---
+ apps/emqx/src/emqx_channel.erl                |  6 +--
+ apps/emqx/test/emqx_channel_SUITE.erl         | 46 +++++--------------
+ .../src/emqx_authn/emqx_authn_utils.erl       | 10 ++--
+ .../test/emqx_authn_scram_restapi_SUITE.erl   |  4 +-
+ .../src/emqx_authn_kerberos.erl               |  4 +-
+ .../test/emqx_authn_scram_mnesia_SUITE.erl    | 44 +++++++++++++++---
+ changes/ee/fix-20395.en.md                    |  2 +-
+ rel/i18n/emqx_schema.hocon                    |  2 +
+ 8 files changed, 64 insertions(+), 54 deletions(-)
+
+diff --git a/apps/emqx/src/emqx_channel.erl b/apps/emqx/src/emqx_channel.erl
+index 01e5bf18d56..4f19008b266 100644
+--- a/apps/emqx/src/emqx_channel.erl
++++ b/apps/emqx/src/emqx_channel.erl
+@@ -2491,11 +2491,9 @@ authentication_pipeline(Credential, Channel) ->
+     ).
+ 
+ do_authenticate(
+-    #{auth_method := AuthMethod} = Credential0,
+-    #channel{conninfo = ConnInfo, clientinfo = ClientInfo} = Channel
++    #{auth_method := AuthMethod} = Credential,
++    #channel{clientinfo = ClientInfo} = Channel
+ ) ->
+-    %% The session username may have been mapped from the client certificate.
+-    Credential = Credential0#{connect_username => maps:get(username, ConnInfo, undefined)},
+     Properties = #{'Authentication-Method' => AuthMethod},
+     case emqx_access_control:authenticate(Credential) of
+         {ok, AuthResult} ->
+diff --git a/apps/emqx/test/emqx_channel_SUITE.erl b/apps/emqx/test/emqx_channel_SUITE.erl
+index d1f0a6608a4..9318efcd8ac 100644
+--- a/apps/emqx/test/emqx_channel_SUITE.erl
++++ b/apps/emqx/test/emqx_channel_SUITE.erl
+@@ -222,52 +222,30 @@ t_handle_in_extended_reauthentication(_) ->
+         ok = emqx_hooks:del('client.authenticate', {?MODULE, authenticate_continue})
+     end.
+ 
+--doc """
+-CONNECT and re-authentication check the original MQTT username and preserve the
+-certificate-mapped username. A mismatch is logged and refused on both paths.
+-""".
++-doc "Re-authentication uses the session username and reports a provider mismatch.".
+ t_enhanced_auth_username(_) ->
+     mock_cm_open_session(),
+-    Identity = <<"scram-user">>,
++    SessionUsername = <<"certificate-user">>,
+     Props = #{'Authentication-Method' => <<"method">>},
+-    {ok, Agent} = emqx_utils_agent:start_link({stop, {error, enhanced_auth_username_mismatch}}),
++    {ok, Agent} = emqx_utils_agent:start_link({stop, {ok, #{}}}),
+     ok = emqx_hooks:add(
+         'client.authenticate', {?MODULE, authenticate_continue, [self(), Agent]}, ?HP_HIGHEST
+     ),
+     try
+-        Connect = fun(Username, PeerUsername) ->
+-            Channel = channel(clientinfo(#{username => PeerUsername}), #{conn_state => idle}),
+-            Pkt = (connpkt(Props))#mqtt_packet_connect{
+-                proto_ver = ?MQTT_PROTO_V5, username = Username
+-            },
+-            emqx_channel:handle_in(?CONNECT_PACKET(Pkt), Channel)
+-        end,
+-        lists:foreach(
+-            fun(Username) ->
+-                ?assertMatch(
+-                    {shutdown, not_authorized, ?CONNACK_PACKET(?RC_NOT_AUTHORIZED), _},
+-                    Connect(Username, Identity)
+-                ),
+-                ?assertReceive(
+-                    {authenticate, #{connect_username := Username, username := Identity}}
+-                )
+-            end,
+-            [undefined, <<>>, <<"other">>]
+-        ),
+-        ok = emqx_utils_agent:set(Agent, {stop, {ok, #{}}}),
+-        Resolved = <<"certificate-user">>,
+-        {continue, _, Channel1} = Connect(Identity, Resolved),
+-        ?assertReceive({authenticate, #{connect_username := Identity, username := Resolved}}),
+-        ?assertMatch(#{username := Identity}, emqx_channel:info(conninfo, Channel1)),
+-        ?assertMatch(#{username := Resolved}, emqx_channel:info(clientinfo, Channel1)),
++        Channel = channel(clientinfo(#{username => SessionUsername}), #{conn_state => idle}),
++        Pkt = (connpkt(Props))#mqtt_packet_connect{
++            proto_ver = ?MQTT_PROTO_V5, username = <<"connect-user">>
++        },
++        {continue, _, Channel1} = emqx_channel:handle_in(?CONNECT_PACKET(Pkt), Channel),
++        ?assertReceive({authenticate, #{username := SessionUsername}}),
+         Reauth = ?AUTH_PACKET(?RC_RE_AUTHENTICATE, Props),
+         ?assertMatch({ok, ?AUTH_PACKET(?RC_SUCCESS), _}, emqx_channel:handle_in(Reauth, Channel1)),
+-        ?assertReceive({authenticate, #{connect_username := Identity, username := Resolved}}),
++        ?assertReceive({authenticate, #{username := SessionUsername}}),
+         ok = emqx_utils_agent:set(Agent, {stop, {continue, #{}}}),
+         {ok, ?AUTH_PACKET(?RC_CONTINUE_AUTHENTICATION), Channel2} = emqx_channel:handle_in(
+             Reauth, Channel1
+         ),
+-        ?assertReceive({authenticate, #{connect_username := Identity, username := Resolved}}),
++        ?assertReceive({authenticate, #{username := SessionUsername}}),
+         ok = emqx_utils_agent:set(Agent, {stop, {error, enhanced_auth_username_mismatch}}),
+         Reports = emqx_cth_log_capture:capture(debug, fun() ->
+             ?assertMatch(
+@@ -276,7 +254,7 @@ t_enhanced_auth_username(_) ->
+                 emqx_channel:handle_in(?AUTH_PACKET(?RC_CONTINUE_AUTHENTICATION, Props), Channel2)
+             )
+         end),
+-        ?assertReceive({authenticate, #{connect_username := Identity, username := Resolved}}),
++        ?assertReceive({authenticate, #{username := SessionUsername}}),
+         ?assertMatch(
+             [#{reason := enhanced_auth_username_mismatch, auth_method := <<"method">>}],
+             [Report || #{msg := authentication_failure} = Report <- Reports]
+diff --git a/apps/emqx_auth/src/emqx_authn/emqx_authn_utils.erl b/apps/emqx_auth/src/emqx_authn/emqx_authn_utils.erl
+index 276fbc81cd8..a80064c60c5 100644
+--- a/apps/emqx_auth/src/emqx_authn/emqx_authn_utils.erl
++++ b/apps/emqx_auth/src/emqx_authn/emqx_authn_utils.erl
+@@ -13,7 +13,7 @@
+     init_state/2,
+     cleanup_resource_config/2,
+     authenticate_scram/5,
+-    check_connect_username/3,
++    check_authn_username/3,
+     check_password_from_selected_map/3,
+     parse_deep/1,
+     parse_str/1,
+@@ -57,22 +57,22 @@ authenticate_scram(
+         emqx_utils_scram:authenticate(Method, Data, Cache, Config, Retrieve, OnErrFun, ResultKeys)
+     of
+         {ok, _, _} = Success ->
+-            check_connect_username(Credential, maps:get(scram_username, Cache, undefined), Success);
++            check_authn_username(Credential, maps:get(scram_username, Cache, undefined), Success);
+         Other ->
+             Other
+     end;
+ authenticate_scram(_Credential, _Config, _RetrieveFun, _OnErrFun, _ResultKeys) ->
+     ignore.
+ 
+--spec check_connect_username(map(), binary() | undefined, Success) ->
++-spec check_authn_username(map(), binary() | undefined, Success) ->
+     Success | {error, enhanced_auth_username_mismatch}
+ when
+     Success :: {ok, map(), binary()}.
+-check_connect_username(#{connect_username := Name}, Name, Success) when
++check_authn_username(#{username := Name}, Name, Success) when
+     is_binary(Name), Name =/= <<>>
+ ->
+     Success;
+-check_connect_username(_Credential, _Name, _Success) ->
++check_authn_username(_Credential, _Name, _Success) ->
+     {error, enhanced_auth_username_mismatch}.
+ 
+ create_resource(Module, ResourceConfig, #{resource_id := ResourceId} = State, Mechanism, Backend) ->
+diff --git a/apps/emqx_auth_http/test/emqx_authn_scram_restapi_SUITE.erl b/apps/emqx_auth_http/test/emqx_authn_scram_restapi_SUITE.erl
+index 7c849e758c9..5c933bab620 100644
+--- a/apps/emqx_auth_http/test/emqx_authn_scram_restapi_SUITE.erl
++++ b/apps/emqx_auth_http/test/emqx_authn_scram_restapi_SUITE.erl
+@@ -397,7 +397,7 @@ test_is_superuser(State, ExpectedIsSuperuser) ->
+     {continue, ServerFirstMessage, ServerCache} =
+         emqx_authn_scram_restapi:authenticate(
+             #{
+-                connect_username => Username,
++                username => Username,
+                 auth_method => <<"SCRAM-SHA-512">>,
+                 auth_data => ClientFirstMessage,
+                 auth_cache => #{}
+@@ -418,7 +418,7 @@ test_is_superuser(State, ExpectedIsSuperuser) ->
+     {ok, UserInfo1, ServerFinalMessage} =
+         emqx_authn_scram_restapi:authenticate(
+             #{
+-                connect_username => Username,
++                username => Username,
+                 auth_method => <<"SCRAM-SHA-512">>,
+                 auth_data => ClientFinalMessage,
+                 auth_cache => ServerCache
+diff --git a/apps/emqx_auth_kerberos/src/emqx_authn_kerberos.erl b/apps/emqx_auth_kerberos/src/emqx_authn_kerberos.erl
+index a1106faf877..c8abb6a0193 100644
+--- a/apps/emqx_auth_kerberos/src/emqx_authn_kerberos.erl
++++ b/apps/emqx_auth_kerberos/src/emqx_authn_kerberos.erl
+@@ -107,7 +107,7 @@ auth_begin(SaslConn, ClientToken, Credential) ->
+             {continue, ServerToken, #{sasl_conn => SaslConn}};
+         {ok, {sasl_ok, ServerToken, Username}} ->
+             sasl_auth:server_done(SaslConn),
+-            emqx_authn_utils:check_connect_username(Credential, Username, {ok, #{}, ServerToken});
++            emqx_authn_utils:check_authn_username(Credential, Username, {ok, #{}, ServerToken});
+         Reason ->
+             ?TRACE_AUTHN_PROVIDER("sasl_kerberos_start_failed", #{
+                 reason => Reason,
+@@ -123,7 +123,7 @@ auth_continue(SaslConn, ClientToken, Credential) ->
+             {continue, ServerToken, #{sasl_conn => SaslConn}};
+         {ok, {sasl_ok, ServerToken, Username}} ->
+             sasl_auth:server_done(SaslConn),
+-            emqx_authn_utils:check_connect_username(Credential, Username, {ok, #{}, ServerToken});
++            emqx_authn_utils:check_authn_username(Credential, Username, {ok, #{}, ServerToken});
+         Reason ->
+             ?TRACE_AUTHN_PROVIDER("sasl_kerberos_step_failed", #{
+                 reason => Reason,
+diff --git a/apps/emqx_auth_mnesia/test/emqx_authn_scram_mnesia_SUITE.erl b/apps/emqx_auth_mnesia/test/emqx_authn_scram_mnesia_SUITE.erl
+index acdb45caf53..eb7d594ad73 100644
+--- a/apps/emqx_auth_mnesia/test/emqx_authn_scram_mnesia_SUITE.erl
++++ b/apps/emqx_auth_mnesia/test/emqx_authn_scram_mnesia_SUITE.erl
+@@ -24,9 +24,14 @@ all() ->
+     emqx_common_test_helpers:all(?MODULE).
+ 
+ init_per_suite(Config) ->
+-    Apps = emqx_cth_suite:start([emqx, emqx_conf, emqx_auth, emqx_auth_mnesia], #{
+-        work_dir => ?config(priv_dir, Config)
+-    }),
++    MqttConfig =
++        "mqtt.peer_cert_as_username = cn\n"
++        "listeners.ssl.default.ssl_options.verify = verify_peer",
++    Apps = emqx_cth_suite:start(
++        [{emqx, MqttConfig}, {emqx_conf, MqttConfig}, emqx_auth, emqx_auth_mnesia], #{
++            work_dir => ?config(priv_dir, Config)
++        }
++    ),
+     IdleTimeout = emqx_config:get([mqtt, idle_timeout]),
+     [{apps, Apps}, {idle_timeout, IdleTimeout} | Config].
+ 
+@@ -154,6 +159,33 @@ t_authenticate_username_mismatch(_Config) ->
+     Callbacks = emqx_authn_test_lib:scram_client_callbacks(<<"scram-user">>, <<"password">>),
+     emqx_authn_test_lib:assert_authn_username_mismatch(<<"scram:built_in_database">>, Callbacks).
+ 
++-doc "The SCRAM identity must match the certificate CN even when CONNECT supplies a different username.".
++t_peer_cert_as_username(_Config) ->
++    CertName = <<"Client">>,
++    Other = <<"other-user">>,
++    Password = <<"password">>,
++    {ok, _} = init_auth(CertName, Password, sha512),
++    {ok, [#{state := State}]} = emqx_authn_chains:list_authenticators(?GLOBAL),
++    {ok, _} = emqx_authn_scram_mnesia:add_user(#{user_id => Other, password => Password}, State),
++    Connect = fun(ScramName, Opts) ->
++        {ok, Client} = emqtt:start_link(Opts#{
++            proto_ver => v5,
++            port => 8883,
++            ssl => true,
++            ssl_opts => emqx_common_test_helpers:client_mtls(),
++            custom_auth_callbacks => emqx_authn_test_lib:scram_client_callbacks(ScramName, Password)
++        }),
++        unlink(Client),
++        try
++            emqtt:connect(Client)
++        after
++            catch emqtt:stop(Client)
++        end
++    end,
++    ?assertMatch({ok, _}, Connect(CertName, #{})),
++    ?assertMatch({ok, _}, Connect(CertName, #{username => Other})),
++    ?assertMatch({error, {not_authorized, _}}, Connect(Other, #{username => Other})).
++
+ t_authenticate_bad_props(_Config) ->
+     Algorithm = sha512,
+     Username = <<"u">>,
+@@ -452,7 +484,7 @@ test_is_superuser(UserInfo, ExpectedIsSuperuser) ->
+     {continue, ServerFirstMessage, ServerCache} =
+         emqx_authn_scram_mnesia:authenticate(
+             #{
+-                connect_username => Username,
++                username => Username,
+                 auth_method => <<"SCRAM-SHA-512">>,
+                 auth_data => ClientFirstMessage,
+                 auth_cache => #{}
+@@ -479,10 +511,10 @@ test_is_superuser(UserInfo, ExpectedIsSuperuser) ->
+     ?assertEqual(Mismatch, emqx_authn_scram_mnesia:authenticate(FinalCredential, State)),
+     ?assertEqual(
+         Mismatch,
+-        emqx_authn_scram_mnesia:authenticate(FinalCredential#{connect_username => <<>>}, State)
++        emqx_authn_scram_mnesia:authenticate(FinalCredential#{username => <<>>}, State)
+     ),
+     {ok, UserInfo1, ServerFinalMessage} = emqx_authn_scram_mnesia:authenticate(
+-        FinalCredential#{connect_username => Username}, State
++        FinalCredential#{username => Username}, State
+     ),
+ 
+     ok = sasl_auth_scram:check_server_final_message(
+diff --git a/changes/ee/fix-20395.en.md b/changes/ee/fix-20395.en.md
+index d76686d6f8b..cb6b5108c28 100644
+--- a/changes/ee/fix-20395.en.md
++++ b/changes/ee/fix-20395.en.md
+@@ -1 +1 @@
+-After upgrading, EMQX rejects SCRAM and Kerberos connections if the MQTT CONNECT username is missing, empty, or differs from the authenticated identity. Configure clients to send the matching username before upgrading. Re-authentication must prove the same identity.
++After upgrading, clients using SCRAM or Kerberos must prove an identity that matches their nonempty MQTT session username, including during re-authentication. By default, send the matching username in CONNECT. If `peer_cert_as_username` supplies the username, use the certificate-derived name for SCRAM or Kerberos. In that case the CONNECT username can be omitted or different.
+diff --git a/rel/i18n/emqx_schema.hocon b/rel/i18n/emqx_schema.hocon
+index f2f68eb103b..fa004a1d4c2 100644
+--- a/rel/i18n/emqx_schema.hocon
++++ b/rel/i18n/emqx_schema.hocon
+@@ -63,6 +63,8 @@ base_listener_max_connections.label:
+ 
+ mqtt_peer_cert_as_username.desc:
+ """Use the CN, DN field in the peer certificate or the entire certificate content as Username. Only works for the TLS connection.
++When this setting supplies a username, the client's SCRAM username or canonical Kerberos username must match it during authentication and re-authentication.
++For example, with <code>cn</code> and a certificate CN of <code>alice</code>, authenticate as <code>alice</code>. The MQTT CONNECT username can be omitted or different.
+ Supported configurations are the following:
+ - <code>cn</code>: CN field of the certificate
+ - <code>dn</code>: DN field of the certificate
+

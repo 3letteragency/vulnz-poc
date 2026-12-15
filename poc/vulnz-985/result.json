@@ -1,0 +1,66 @@
+{
+  "checks": [
+    {
+      "fixed_expected": "error:enhanced_auth_username_mismatch",
+      "fixed_observed": "error:enhanced_auth_username_mismatch",
+      "name": "mismatch",
+      "status": "pass",
+      "vulnerable_expected": "authenticated:is_superuser=false",
+      "vulnerable_observed": "authenticated:is_superuser=false"
+    },
+    {
+      "fixed_expected": "authenticated:is_superuser=false",
+      "fixed_observed": "authenticated:is_superuser=false",
+      "name": "match",
+      "status": "pass",
+      "vulnerable_expected": "authenticated:is_superuser=false",
+      "vulnerable_observed": "authenticated:is_superuser=false"
+    },
+    {
+      "fixed_expected": "error:enhanced_auth_username_mismatch",
+      "fixed_observed": "error:enhanced_auth_username_mismatch",
+      "name": "empty_connect_username",
+      "status": "pass",
+      "vulnerable_expected": "authenticated:is_superuser=false",
+      "vulnerable_observed": "authenticated:is_superuser=false"
+    },
+    {
+      "fixed_expected": "error:not_authorized",
+      "fixed_observed": "error:not_authorized",
+      "name": "wrong_password",
+      "status": "pass",
+      "vulnerable_expected": "error:not_authorized",
+      "vulnerable_observed": "error:not_authorized"
+    }
+  ],
+  "evidence_digest": "904a98c05549c44b975ffc269e0fe01148f610c311730c7e16f92a74e59bc2f6",
+  "negative_control": {
+    "description": "mutated expectation (fixed side accepts the mismatch) is rejected",
+    "status": "pass"
+  },
+  "observations": {
+    "fixed": {
+      "empty_connect_username": "error:enhanced_auth_username_mismatch",
+      "match": "authenticated:is_superuser=false",
+      "mismatch": "error:enhanced_auth_username_mismatch",
+      "wrong_password": "error:not_authorized"
+    },
+    "vulnerable": {
+      "empty_connect_username": "authenticated:is_superuser=false",
+      "match": "authenticated:is_superuser=false",
+      "mismatch": "authenticated:is_superuser=false",
+      "wrong_password": "error:not_authorized"
+    }
+  },
+  "pass": true,
+  "poc_id": "vulnz-985",
+  "target": {
+    "component": "enhanced authentication username binding (SCRAM)",
+    "fixed_source": "emqx_authn_utils:authenticate_scram/5 (6.1.6)",
+    "fixed_tag": "6.1.6",
+    "product": "EMQX",
+    "vulnerable_source": "emqx_utils_scram:authenticate/7 via the 6.1.5 SCRAM providers",
+    "vulnerable_tag": "6.1.5"
+  },
+  "verifier": "verify.sh"
+}

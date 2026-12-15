@@ -1,0 +1,1 @@
+EMQX 6.1.5/6.2.3: SCRAM and Kerberos enhanced auth proves one identity but the MQTT session keeps the CONNECT username, so a low-priv user can claim another name. Fixed in 6.1.6/6.2.4 via check_authn_username. Provider-level PoC.

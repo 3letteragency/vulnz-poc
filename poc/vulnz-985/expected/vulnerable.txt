@@ -1,0 +1,4 @@
+case=mismatch variant=vulnerable connect_username=admin scram_username=scram-user result=authenticated:is_superuser=false
+case=match variant=vulnerable connect_username=scram-user scram_username=scram-user result=authenticated:is_superuser=false
+case=empty_connect_username variant=vulnerable connect_username=empty scram_username=scram-user result=authenticated:is_superuser=false
+case=wrong_password variant=vulnerable connect_username=scram-user scram_username=scram-user result=error:not_authorized
