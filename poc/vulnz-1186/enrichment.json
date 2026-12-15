@@ -1,0 +1,74 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-1186",
+  "signal_id": 1186,
+  "signal_uid": "multibranch:weaviate/weaviate:2026-12-08",
+  "signal_url": "https://vulnz.watch/v/1186",
+  "revision": 1,
+  "repo": "weaviate/weaviate",
+  "observed_at": "2026-12-08T15:57:22Z",
+  "stealth": {
+    "no_cve": true,
+    "no_ghsa": true,
+    "no_vendor_advisory": true,
+    "disclosed": false,
+    "cve": null,
+    "advisory": null,
+    "cve_discovered_via": null,
+    "verified_sources": [
+      "https://github.com/weaviate/weaviate/security/advisories",
+      "https://github.com/weaviate/weaviate/releases/tag/v1.41.2",
+      "https://github.com/weaviate/weaviate/compare/v1.41.1...v1.41.2"
+    ],
+    "note": "No CVE/GHSA/vendor advisory for this bug. The v1.41.2 release notes list PR #14154 under Fixes ('mcp: require read_data on every collection a hybrid filter path reads') without a security label or identifier; no public exploit was found."
+  },
+  "patch": {
+    "vulnerable_tags": [
+      "v1.40.10",
+      "v1.41.1"
+    ],
+    "fixed_tags": [
+      "v1.40.11",
+      "v1.41.2"
+    ],
+    "fix_commit": "4d9dec4af5e674f6bc73bf304f35954f6d3173c4",
+    "fix_subject": "mcp: require read_data on every collection a hybrid filter path crosses",
+    "component": "adapters/handlers/mcp/search/hybrid.go",
+    "bug_class": "authorization-bypass",
+    "weakness": [
+      "CWE-863",
+      "CWE-639"
+    ],
+    "root_cause": "WeaviateSearcher.Hybrid authorized only the root collection before passing a parsed cross-reference filter to the traverser. filterext.Parse records the referenced classes in Clause.On.Child, but no READ check was made for them, so a principal without read_data on the referenced class could still evaluate predicates against its objects."
+  },
+  "poc": {
+    "status": "confirmed",
+    "artifact": "poc/vulnz-1186",
+    "revision": 1,
+    "build": "docker compose build client && docker compose up -d weaviate-vuln weaviate-fixed",
+    "trigger": "MCP tools/call weaviate-query-hybrid on MCPFilterMovie with filters.path=[hasAuthor,MCPFilterAuthor,name] as a principal that has read_mcp + read_data on MCPFilterMovie only",
+    "result": "result.json",
+    "job": "job.json",
+    "vulnerable": {
+      "tag": "v1.41.1",
+      "asan": null,
+      "exit_code": 0,
+      "observation": "filter returns Dune while a different Author.name returns no rows; direct Author query is forbidden"
+    },
+    "fixed": {
+      "tag": "v1.41.2",
+      "result": "isError=true, forbidden read_data MCPFilterAuthor for both filter values",
+      "exit_code": 0
+    }
+  },
+  "reachability": "Requires MCP_SERVER_ENABLED=true (default false), an authorizer enforcing per-collection data permissions (RBAC), an authenticated principal with read_mcp and read_data on the root collection, and a reference to a collection the principal cannot read. alpha=0 keeps the hybrid request on the keyword leg, so no vectors are required.",
+  "impact": "Authorization bypass / cross-collection information disclosure through a filter oracle. The caller does not receive the referenced objects, but can infer their property values, existence and relationships using equality, range, Like and len() predicates, without read_data on that collection. No RCE or memory corruption.",
+  "exploitability": "High reliability, low complexity once the deployment prerequisites hold. The PoC is a single MCP JSON-RPC tools/call. Exploiting it for bulk extraction requires repeated predicate queries and a schema that links the readable collection to the sensitive one.",
+  "confidence": "high",
+  "x_post": "Weaviate MCP hybrid authz bypass: read_data on Movies only still lets a filter cross hasAuthor->Author and use the unreadable collection as a value oracle. Fixed in 1.41.2/1.40.11 (4d9dec4), no CVE. Pinned 1.41.1/1.41.2 container PoC.",
+  "limitations": [
+    "Only the 1.41 branch was exercised (1.41.1 -> 1.41.2); the 1.40 backport is inferred from the same cherry-picked commit.",
+    "The multi-tenant variants, including the non-multi-tenant referenced class case fixed by 10178c3, are not exercised.",
+    "The PoC demonstrates a boolean/value oracle, not a full object dump; arbitrary value reconstruction would be schema-dependent."
+  ]
+}

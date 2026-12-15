@@ -1,0 +1,15 @@
+Captured from verify.sh run: ./verify.sh (Weaviate 1.41.1 vs 1.41.2, MCP hybrid cross-reference filter)
+
+=== WEAVIATE 1.41.1 (vulnerable) ===
+movie_control  http=200 is_error=False titles=['Dune'] text={"results":[{"id":"8e10eb2b-a78b-468d-ae22-b726d6f1df9d","title":"Dune"}]}
+plain_filter   http=200 is_error=False titles=['Dune'] text={"results":[{"id":"8e10eb2b-a78b-468d-ae22-b726d6f1df9d","title":"Dune"}]}
+direct_author  http=200 is_error=True titles=[] text=tool execution failed: rbac: authorization, forbidden action: user 'viewer' has insufficient permissions to read_data [[Domain: data, Collection: MCPFilterAuthor, Tenant: *]]
+xref_hit       http=200 is_error=False titles=['Dune'] text={"results":[{"id":"8e10eb2b-a78b-468d-ae22-b726d6f1df9d","title":"Dune"}]}
+xref_miss      http=200 is_error=False titles=[] text={"results":[]}
+
+=== WEAVIATE 1.41.2 (fixed) ===
+movie_control  http=200 is_error=False titles=['Dune'] text={"results":[{"id":"cac243fe-bfb4-4608-bfd9-2d6d6d9021ad","title":"Dune"}]}
+plain_filter   http=200 is_error=False titles=['Dune'] text={"results":[{"id":"cac243fe-bfb4-4608-bfd9-2d6d6d9021ad","title":"Dune"}]}
+direct_author  http=200 is_error=True titles=[] text=tool execution failed: rbac: authorization, forbidden action: user 'viewer' has insufficient permissions to read_data [[Domain: data, Collection: MCPFilterAuthor, Tenant: *]]
+xref_hit       http=200 is_error=True titles=[] text=tool execution failed: rbac: authorization, forbidden action: user 'viewer' has insufficient permissions to read_data [[Domain: data, Collection: MCPFilterAuthor, Tenant: *]]
+xref_miss      http=200 is_error=True titles=[] text=tool execution failed: rbac: authorization, forbidden action: user 'viewer' has insufficient permissions to read_data [[Domain: data, Collection: MCPFilterAuthor, Tenant: *]]

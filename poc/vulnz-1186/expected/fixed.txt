@@ -1,0 +1,6 @@
+=== WEAVIATE 1.41.2 (fixed) ===
+movie_control  http=200 is_error=False titles=['Dune'] text={"results":[{"id":"cac243fe-bfb4-4608-bfd9-2d6d6d9021ad","title":"Dune"}]}
+plain_filter   http=200 is_error=False titles=['Dune'] text={"results":[{"id":"cac243fe-bfb4-4608-bfd9-2d6d6d9021ad","title":"Dune"}]}
+direct_author  http=200 is_error=True titles=[] text=tool execution failed: rbac: authorization, forbidden action: user 'viewer' has insufficient permissions to read_data [[Domain: data, Collection: MCPFilterAuthor, Tenant: *]]
+xref_hit       http=200 is_error=True titles=[] text=tool execution failed: rbac: authorization, forbidden action: user 'viewer' has insufficient permissions to read_data [[Domain: data, Collection: MCPFilterAuthor, Tenant: *]]
+xref_miss      http=200 is_error=True titles=[] text=tool execution failed: rbac: authorization, forbidden action: user 'viewer' has insufficient permissions to read_data [[Domain: data, Collection: MCPFilterAuthor, Tenant: *]]

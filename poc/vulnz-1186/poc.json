@@ -1,0 +1,114 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-1186",
+  "name": "Weaviate MCP hybrid cross-reference authorization bypass",
+  "signal_id": 1186,
+  "signal_uid": "multibranch:weaviate/weaviate:2026-12-08",
+  "signal_url": "https://vulnz.watch/v/1186",
+  "signal_kind": "MULTI_BRANCH",
+  "signal_primary_cve": null,
+  "origin_signal_id": 1186,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "stealth",
+    "reason": "cross-branch unassigned authorization fix in the MCP hybrid search handler"
+  },
+  "revision": 2,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": null,
+  "cves": [],
+  "product": {
+    "vendor": "Weaviate",
+    "name": "Weaviate MCP server (weaviate-query-hybrid)",
+    "vulnerable": [
+      "1.40.10",
+      "1.41.1"
+    ],
+    "fixed": [
+      "1.40.11",
+      "1.41.2"
+    ]
+  },
+  "bug_class": "authorization-bypass",
+  "impact": {
+    "type": "authorization bypass: cross-reference filter oracle over a collection the caller may not read",
+    "auth": "authenticated principal with read_mcp and read_data on the root collection only",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "1.41.1: viewer with read_data on MCPFilterMovie only is denied a direct Author read, but a hybrid filter hasAuthor -> MCPFilterAuthor.name == \"Frank Herbert\" returns Dune; a different authored value returns no rows",
+    "fixed": "1.41.2: the same cross-reference filter and its miss both return isError=true, forbidden read_data on MCPFilterAuthor; root and plain-property filters still succeed",
+    "sanitizer": null,
+    "checked_at": "2026-12-15T15:46:00Z",
+    "verifier": "verify.sh",
+    "attestation": "Developer-run attestation: a clean-copy ./verify.sh run exited 0 with all 18 checks passing and produced a byte-identical result.json (sha256 c7e14caa89b5b3f8a5f19719d16a442ce0ee60f66a8151aef0ac5b9c02936f64). evidence_digest sha256:6b0ca7f5f79161cdf20e34c83023305660c2975f35728e190435aa8e3b0a22e7 covers only the normalized booleans/version, not timestamps or per-run object ids. This is not an independent verifier attestation; the verifier must reproduce the run.",
+    "result_sha256": "c7e14caa89b5b3f8a5f19719d16a442ce0ee60f66a8151aef0ac5b9c02936f64",
+    "evidence_digest": "sha256:6b0ca7f5f79161cdf20e34c83023305660c2975f35728e190435aa8e3b0a22e7",
+    "independent_runs": [
+      {
+        "by": "developer",
+        "kind": "in-place verify.sh run (revision 2)",
+        "at": "2026-12-15T15:44:00Z",
+        "result": "exit 0, 18/18 checks pass, evidence_digest sha256:6b0ca7f5f79161cdf20e34c83023305660c2975f35728e190435aa8e3b0a22e7, result.json sha256 c7e14caa89b5b3f8a5f19719d16a442ce0ee60f66a8151aef0ac5b9c02936f64"
+      },
+      {
+        "by": "developer",
+        "kind": "clean-copy verify.sh run in /tmp/opencode/review-1186-rev2 (revision 2)",
+        "at": "2026-12-15T15:45:30Z",
+        "result": "exit 0, 18/18 checks pass, same evidence_digest, byte-identical result.json sha256 c7e14caa89b5b3f8a5f19719d16a442ce0ee60f66a8151aef0ac5b9c02936f64"
+      }
+    ],
+    "verifier_note": "verify.sh writes result.json and fails unless pass=true, every check passes, and the normalized observations match the expected vulnerable/fixed delta."
+  },
+  "artifact": {
+    "path": "poc/vulnz-1186",
+    "build": "docker compose build client && docker compose up -d weaviate-vuln weaviate-fixed",
+    "run": "./verify.sh",
+    "source_commit": "f584d64ca4c87f525c9dbbf62fb798a5c8edbb3a",
+    "image": "semitechnologies/weaviate:1.41.1@sha256:a62665bb036f04e23fbc49689e068896e7162e35419d700b955469916ed386eb",
+    "image_digest": "sha256:a62665bb036f04e23fbc49689e068896e7162e35419d700b955469916ed386eb",
+    "fixed_image": "semitechnologies/weaviate:1.41.2@sha256:36badcd1c48d5da6057aa50d73100e5380f6857eb104e13158e237457a33fb5c",
+    "fixed_image_digest": "sha256:36badcd1c48d5da6057aa50d73100e5380f6857eb104e13158e237457a33fb5c",
+    "client_base": "python:3.12.11-alpine3.22@sha256:efcdfa6a6b2fd2afb9c7dfa9a5b288a6f68338b5cfdebe6b637d986067d85757",
+    "result": "result.json"
+  },
+  "provenance": {
+    "source": "https://vulnz.watch/v/1186",
+    "fix_commit": "4d9dec4af5e674f6bc73bf304f35954f6d3173c4",
+    "upstream_license": "BSD-3-Clause",
+    "retrieved_at": "2026-12-15T15:46:00Z"
+  },
+  "safety": {
+    "network": "target-only",
+    "privileged": false,
+    "host_mounts": false,
+    "resource_limits": "mem_limit 1g (weaviate) / 256m (client), cpus 2.0 / 1.0, pids_limit 512 / 128",
+    "hardening": "read_only root fs with tmpfs for writable paths, cap_drop ALL, no-new-privileges",
+    "notes": "Two digest-pinned Weaviate containers and a python probe on an internal compose network with no published ports, no volumes, no privileged mode, no host mounts, no external egress or real secrets. API keys are fixed test fixtures; every service runs restart:no with resource limits and hardening."
+  },
+  "public_alternatives": [
+    {
+      "url": "https://github.com/weaviate/weaviate/commit/4d9dec4af5e674f6bc73bf304f35954f6d3173c4",
+      "source": "github",
+      "commit": "4d9dec4af5e674f6bc73bf304f35954f6d3173c4",
+      "license": "BSD-3-Clause",
+      "checked_at": "2026-12-15",
+      "verdict": "upstream fix, not a public exploit",
+      "notes": "Fix commit plus the acceptance test added in b4006db; no weaponized public PoC found."
+    },
+    {
+      "url": "https://github.com/weaviate/weaviate/pull/14154",
+      "source": "github",
+      "commit": "4d9dec4af5e674f6bc73bf304f35954f6d3173c4",
+      "license": "BSD-3-Clause",
+      "checked_at": "2026-12-15",
+      "verdict": "upstream fix PR",
+      "notes": "Release notes list the fix as a bug fix; no CVE or GHSA assigned."
+    }
+  ],
+  "brand": "vulnz.watch",
+  "x_post": "Weaviate MCP hybrid authz bypass: read_data on Movies only still lets a filter cross hasAuthor->Author and use the unreadable collection as a value oracle. Fixed in 1.41.2/1.40.11 (4d9dec4), no CVE. Pinned 1.41.1/1.41.2 container PoC."
+}

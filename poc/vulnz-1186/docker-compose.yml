@@ -1,0 +1,65 @@
+networks:
+  poc-net:
+    # No gateway / no external egress: the client only reaches the two
+    # Weaviate services by compose DNS name.  Images are pulled by the host
+    # before the network is created.
+    internal: true
+
+x-hardening: &hardening
+  restart: "no"
+  read_only: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  pids_limit: 512
+  mem_limit: 1g
+  cpus: "2.0"
+  networks:
+    - poc-net
+
+services:
+  weaviate-vuln:
+    image: semitechnologies/weaviate:1.41.1@sha256:a62665bb036f04e23fbc49689e068896e7162e35419d700b955469916ed386eb
+    environment: &weaviate-env
+      AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: "false"
+      AUTHENTICATION_APIKEY_ENABLED: "true"
+      AUTHENTICATION_APIKEY_ALLOWED_KEYS: "admin-key,viewer-key"
+      AUTHENTICATION_APIKEY_USERS: "admin,viewer"
+      AUTHORIZATION_RBAC_ENABLED: "true"
+      AUTHORIZATION_RBAC_ROOT_USERS: "admin"
+      MCP_SERVER_ENABLED: "true"
+      DEFAULT_VECTORIZER_MODULE: "none"
+      CLUSTER_HOSTNAME: "node1"
+      RAFT_BOOTSTRAP_EXPECT: "1"
+      DISABLE_TELEMETRY: "true"
+      PERSISTENCE_DATA_PATH: "/var/lib/weaviate"
+    <<: *hardening
+    tmpfs:
+      - /var/lib/weaviate:rw,noexec,nosuid,size=256m
+      - /tmp:rw,noexec,nosuid,size=64m
+
+  weaviate-fixed:
+    image: semitechnologies/weaviate:1.41.2@sha256:36badcd1c48d5da6057aa50d73100e5380f6857eb104e13158e237457a33fb5c
+    environment: *weaviate-env
+    <<: *hardening
+    tmpfs:
+      - /var/lib/weaviate:rw,noexec,nosuid,size=256m
+      - /tmp:rw,noexec,nosuid,size=64m
+
+  client:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      - weaviate-vuln
+      - weaviate-fixed
+    environment:
+      VULN_URL: "http://weaviate-vuln:8080"
+      FIXED_URL: "http://weaviate-fixed:8080"
+    <<: *hardening
+    mem_limit: 256m
+    pids_limit: 128
+    cpus: "1.0"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
