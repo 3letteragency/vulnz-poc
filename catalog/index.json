@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-15T00:46:27.399641747Z",
+  "generated_at": "2026-12-15T01:02:24.240520579Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -40,18 +40,18 @@
       "poc_id": "vulnz-907",
       "signal_id": 907,
       "signal_uid": "multibranch:ffmpeg/ffmpeg:2026-12-02",
-      "revision": 1,
+      "revision": 2,
       "status": "verified",
       "path": "poc/vulnz-907",
-      "path_commit": "115046d5934e9597a4bf6d553e59dd436ee17b12",
-      "verified_commit": "115046d5934e9597a4bf6d553e59dd436ee17b12",
-      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/115046d5934e9597a4bf6d553e59dd436ee17b12/poc/vulnz-907",
+      "path_commit": "3d72cc81171f96de7a96219fda8a73134a6047c4",
+      "verified_commit": "3d72cc81171f96de7a96219fda8a73134a6047c4",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/3d72cc81171f96de7a96219fda8a73134a6047c4/poc/vulnz-907",
       "attestation": null,
-      "verifier": null,
-      "verified_at": "2026-12-14T02:40:00Z",
+      "verifier": "verify.sh",
+      "verified_at": "2026-12-15T01:02:15Z",
       "vulnerable": "8.0.3 ASan: heap-buffer-overflow WRITE of size 2 in chomp6 at libavcodec/mace.c:219 (rc=134)",
       "fixed": "8.0.4: AVERROR_INVALIDDATA (-1094995529), no ASan report (rc=0)",
-      "visibility": "internal"
+      "visibility": "public"
     },
     {
       "poc_id": "vulnz-990",
