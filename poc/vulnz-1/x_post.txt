@@ -1,1 +1,0 @@
-TeamCity CVE-2026-136858: a guessed agent ID + a different token is accepted by 2026.2.2; the official patch returns 403. Container PoC: 200 vs 403, log line, live attacker agent session.

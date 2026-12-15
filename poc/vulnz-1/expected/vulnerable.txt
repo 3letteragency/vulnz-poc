@@ -1,0 +1,2 @@
+[2026-12-15 00:24:25,347]   WARN -    jetbrains.buildServer.AGENT - The connecting agent "victim-agent" {id=1, protocol=unidirectional, host=172.28.0.5:9090, version: pre5.0/pre5.0, agentTypeId=0, registered since 2026-12-15 00:24:25.346} has id of the existing agent, but different authorization token "attacker-token"; will treat this connecting agent as a new one
+[2026-12-15 00:24:25,411]   WARN -    jetbrains.buildServer.AGENT - Agent "victim-agent-1" {id=21} is unauthorized on registration

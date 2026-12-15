@@ -1,0 +1,7 @@
+# The seed image only needs the datadir and the vendor patch plugin.
+*
+!seed
+!seed/Dockerfile
+!seed/datadir
+!seed/datadir/**
+!CVE-2026-136858-patch.zip

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Positive control: the token really stored for seeded agent 1.  Both the
+     vulnerable server and the patched server must accept this. -->
+<agentDetails agentId="1" agentName="victim-agent" agentPort="9090"
+              authToken="c34b1b565d5d1c7c7bef9b5fb000cae7"
+              pingCode="BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+              osName="Linux amd64, control client">
+  <alternativeAddresses />
+  <availableRunners>
+    <runner runType="simpleRunner" />
+  </availableRunners>
+  <availableVcs>
+    <vcs name="jetbrains.git" />
+  </availableVcs>
+  <buildParameters>
+    <param name="system.agent.home.dir" value="/tmp" />
+  </buildParameters>
+</agentDetails>
