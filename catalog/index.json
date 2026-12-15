@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-15T00:45:14.361322907Z",
+  "generated_at": "2026-12-15T00:46:17.227014304Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -23,18 +23,18 @@
       "poc_id": "vulnz-247",
       "signal_id": 247,
       "signal_uid": "multibranch:nextcloud/server:2026-12-10",
-      "revision": 1,
+      "revision": 2,
       "status": "verified",
       "path": "poc/vulnz-247",
-      "path_commit": "115046d5934e9597a4bf6d553e59dd436ee17b12",
-      "verified_commit": "115046d5934e9597a4bf6d553e59dd436ee17b12",
-      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/115046d5934e9597a4bf6d553e59dd436ee17b12/poc/vulnz-247",
+      "path_commit": "272383c43a62fa03e9671e49b5635c93400c1283",
+      "verified_commit": "272383c43a62fa03e9671e49b5635c93400c1283",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/272383c43a62fa03e9671e49b5635c93400c1283/poc/vulnz-247",
       "attestation": null,
-      "verifier": null,
-      "verified_at": "2026-12-14T02:40:00Z",
+      "verifier": "verify.sh",
+      "verified_at": "2026-12-14T21:05:18Z",
       "vulnerable": "35.0.3: initial=201 update=201; DB token=attacker-token permissions=15",
       "fixed": "35.0.4: initial=201 update=403; DB token=token-one permissions=1",
-      "visibility": "internal"
+      "visibility": "public"
     },
     {
       "poc_id": "vulnz-907",
