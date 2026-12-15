@@ -1,0 +1,6 @@
+# The image only needs the harness; the evidence stays out of the build context.
+expected/
+result.json
+README.md
+analysis.md
+*.patch
