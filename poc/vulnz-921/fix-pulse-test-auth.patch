@@ -1,0 +1,375 @@
+commit 1b3dfb18e6dfac037408ad6a45478288d4cd09a2
+Author: github-automation-metabase <166700802+github-automation-metabase@users.noreply.github.com>
+Date:   Thu Dec 3 20:19:37 2026 +0100
+
+    🤖 v65 backported "Refine subscription unsubscribe behavior" (#88933)
+    
+    Refine subscription unsubscribe behavior
+    
+    Co-authored-by: Arik Aronov <arik.aronov@enthym.com>
+
+diff --git a/src/metabase/channel/email/messages.clj b/src/metabase/channel/email/messages.clj
+index b67baa20e66..380da4373a1 100644
+--- a/src/metabase/channel/email/messages.clj
++++ b/src/metabase/channel/email/messages.clj
+@@ -5,6 +5,7 @@
+   NOTE: This namespace is deprecated, all of these emails will soon be converted to System Email Notifications."
+   (:require
+    [buddy.core.codecs :as codecs]
++   [buddy.sign.jwt :as jwt]
+    [clojure.string :as str]
+    [java-time.api :as t]
+    [medley.core :as m]
+@@ -365,6 +366,28 @@
+                   :email           email
+                   :notification-id notification-id}))))
+ 
++(def ^:private unsubscribe-undo-token-ttl-seconds (* 5 60))
++
++(mu/defn unsubscribe-undo-token :- :string
++  "Sign a short-lived Undo token for the removed recipient of a notification or pulse."
++  [audience :- :string, id :- ms/PositiveInt, email :- :string]
++  (jwt/sign {:aud   audience
++             :id    id
++             :email email
++             :exp   (+ (quot (t/to-millis-from-epoch (t/instant)) 1000) unsubscribe-undo-token-ttl-seconds)}
++            (channel.settings/site-uuid-for-unsubscribing-url)
++            {:alg :hs256}))
++
++(mu/defn unsubscribe-undo-claims :- [:map {:closed true} [:id ms/PositiveInt] [:email :string]]
++  "Return the target ID and email authorized by an Undo token for the given audience, or throw a 400."
++  [audience :- :string, token :- :string]
++  (let [secret (channel.settings/site-uuid-for-unsubscribing-url)]
++    (or (try
++          (select-keys (jwt/unsign token secret {:alg :hs256 :aud audience}) [:id :email])
++          (catch Exception _
++            nil))
++        (throw (ex-info (tru "Invalid undo token.") {:status-code 400})))))
++
+ (defn pulse->alert-condition-kwd
+   "Given an `alert` return a keyword representing what kind of goal needs to be met."
+   [{:keys [alert_above_goal alert_condition] :as _alert}]
+diff --git a/src/metabase/channel/email/notification_card.hbs b/src/metabase/channel/email/notification_card.hbs
+index afbea92cf27..63b732cac46 100644
+--- a/src/metabase/channel/email/notification_card.hbs
++++ b/src/metabase/channel/email/notification_card.hbs
+@@ -60,7 +60,9 @@
+               <hr>
+               <div class="footer" style="font-size: 11px; width: max-content; margin: 0 auto">
+                 Sent from <a href="{{context.site_url}}" style="color: {{context.application_color}}">{{context.site_url}}</a>.
+-                <a href="{{{computed.management_url}}}" style="color: {{context.application_color}}">{{computed.management_text}}</a>
++                {{#if computed.management_url}}
++                  <a href="{{{computed.management_url}}}" style="color: {{context.application_color}}">{{computed.management_text}}</a>
++                {{/if}}
+               </div>
+             {{/unless}}
+           </div>
+diff --git a/src/metabase/channel/impl/email.clj b/src/metabase/channel/impl/email.clj
+index 716d7485f05..fdc2789bc75 100644
+--- a/src/metabase/channel/impl/email.clj
++++ b/src/metabase/channel/impl/email.clj
+@@ -263,14 +263,16 @@
+                                                ;; UI only allow one subscription per card notification
+                                                :alert_schedule  (some-> subscriptions first :cron_schedule channel.shared/friendly-cron-description)
+                                                :goal_value      goal
+-                                               :management_text (if (nil? non-user-email)
+-                                                                  "Manage your subscriptions"
+-                                                                  "Unsubscribe")
+-                                               :management_url  (if (nil? non-user-email)
+-                                                                  (urls/notification-management-url)
+-                                                                  (let [email-handler-id (:notification_handler_id
+-                                                                                          (m/find-first #(= non-user-email (-> % :details :value)) recipients))]
+-                                                                    (notification-unsubscribe-url-for-non-user email-handler-id non-user-email)))}))]
++                                               :management_text (when (:id notification_card)
++                                                                  (if (nil? non-user-email)
++                                                                    "Manage your subscriptions"
++                                                                    "Unsubscribe"))
++                                               :management_url  (when (:id notification_card)
++                                                                  (if (nil? non-user-email)
++                                                                    (urls/notification-management-url)
++                                                                    (let [email-handler-id (:notification_handler_id
++                                                                                            (m/find-first #(= non-user-email (-> % :details :value)) recipients))]
++                                                                      (notification-unsubscribe-url-for-non-user email-handler-id non-user-email))))}))]
+     (construct-emails template message-context-fn attachments recipients)))
+ 
+ ;; ------------------------------------------------------------------------------------------------;;
+diff --git a/src/metabase/notification/api/unsubscribe.clj b/src/metabase/notification/api/unsubscribe.clj
+index b643006d462..3b62109257d 100644
+--- a/src/metabase/notification/api/unsubscribe.clj
++++ b/src/metabase/notification/api/unsubscribe.clj
+@@ -18,12 +18,11 @@
+ 
+ (def ^:private unsubscribe-throttler (throttle/make-throttler :notification-unsubscribe, :attempts-threshold 50))
+ 
+-(defn- check-hash [notification-handler-id email hash ip-address]
++(def ^:private undo-token-audience "notification-unsubscribe-undo")
++
++(defn- check-throttle! [request]
+   (when-not throttling-disabled?
+-    (throttle/check unsubscribe-throttler ip-address))
+-  (when (not= hash (messages/generate-notification-unsubscribe-hash notification-handler-id email))
+-    (throw (ex-info (tru "Invalid hash.")
+-                    {:status-code 400}))))
++    (throttle/check unsubscribe-throttler (request/ip-address request))))
+ 
+ (defn- notification-name-by-handler-id
+   [notification-handler-id]
+@@ -48,7 +47,9 @@
+                                                     [:email                   :string]
+                                                     [:hash                    :string]]
+    request]
+-  (check-hash notification-handler-id email hash (request/ip-address request))
++  (check-throttle! request)
++  (when (not= hash (messages/generate-notification-unsubscribe-hash notification-handler-id email))
++    (throw (ex-info (tru "Invalid hash.") {:status-code 400})))
+   (t2/with-transaction [_conn]
+     (let [recipients (notification.db/raw-value-recipients-for-handler notification-handler-id)
+           matching-recipient (m/find-first #(= email (-> % :details :value)) recipients)]
+@@ -57,30 +58,30 @@
+         (throw (ex-info (tru "Email doesn''t exist.") {:status-code 400})))))
+   (events/publish-event! :event/notification-unsubscribe-ex {:details {:email email}
+                                                              :object {:id notification-handler-id}})
+-  {:status :success :title (notification-name-by-handler-id notification-handler-id)})
++  {:status     :success
++   :title      (notification-name-by-handler-id notification-handler-id)
++   :undo_token (messages/unsubscribe-undo-token undo-token-audience notification-handler-id email)})
+ 
+ ;; TODO (Cam 2025-11-25) please add a response schema to this API endpoint, it makes it easier for our customers to
+ ;; use our API + we will need it when we make auto-TypeScript-signature generation happen
+ ;;
+ #_{:clj-kondo/ignore [:metabase/validate-defendpoint-has-response-schema]}
+ (api.macros/defendpoint :post "/undo"
+-  "Allow non-users to undo an unsubscribe from notifications, with the hash given through email."
++  "Restore a notification recipient using the token returned by a successful unsubscribe."
+   [_route-params
+    _query-params
+-   {:keys [email hash notification-handler-id]} :- [:map {:closed true}
+-                                                    [:notification-handler-id ms/PositiveInt]
+-                                                    [:email                   :string]
+-                                                    [:hash                    :string]]
++   {undo-token :undo_token} :- [:map {:closed true} [:undo_token :string]]
+    request]
+-  (check-hash notification-handler-id email hash (request/ip-address request))
+-  (t2/with-transaction [_conn]
+-    (let [recipients         (notification.db/raw-value-recipients-for-handler notification-handler-id)
+-          matching-recipient (m/find-first #(= email (-> % :details :value)) recipients)]
+-      (if-not matching-recipient
+-        (notification.db/insert-recipients! {:type                    :notification-recipient/raw-value
+-                                             :details                 {:value email}
+-                                             :notification_handler_id notification-handler-id})
+-        (throw (ex-info (tru "Email already exist.") {:status-code 400})))))
+-  (events/publish-event! :event/notification-unsubscribe-undo-ex {:details {:email email}
+-                                                                  :object {:id notification-handler-id}})
+-  {:status :success :title (notification-name-by-handler-id notification-handler-id)})
++  (check-throttle! request)
++  (let [{:keys [email] notification-handler-id :id} (messages/unsubscribe-undo-claims undo-token-audience undo-token)]
++    (t2/with-transaction [_conn]
++      (let [recipients         (notification.db/raw-value-recipients-for-handler notification-handler-id)
++            matching-recipient (m/find-first #(= email (-> % :details :value)) recipients)]
++        (if-not matching-recipient
++          (notification.db/insert-recipients! {:type                    :notification-recipient/raw-value
++                                               :details                 {:value email}
++                                               :notification_handler_id notification-handler-id})
++          (throw (ex-info (tru "Email already exist.") {:status-code 400})))))
++    (events/publish-event! :event/notification-unsubscribe-undo-ex {:details {:email email}
++                                                                    :object {:id notification-handler-id}})
++    {:status :success :title (notification-name-by-handler-id notification-handler-id)}))
+diff --git a/src/metabase/pulse/api/pulse.clj b/src/metabase/pulse/api/pulse.clj
+index a31c9fda14e..f6f00147649 100644
+--- a/src/metabase/pulse/api/pulse.clj
++++ b/src/metabase/pulse/api/pulse.clj
+@@ -364,9 +364,7 @@
+   [_route-params
+    _query-params
+    {:keys [cards channels] :as body} :- [:map {:closed true}
+-                                         ;; the saved subscription this is a test send of, when there is one.
+-                                         ;; `send-pulse!` builds the non-user unsubscribe link out of it, and the
+-                                         ;; email template drops the whole "Unsubscribe" footer without a link
++                                         ;; Callers can echo a saved subscription. Treat the send as a draft.
+                                          [:id                  {:optional true} [:maybe ms/PositiveInt]]
+                                          [:name                ms/NonBlankString]
+                                          [:cards               [:+ models.pulse/CoercibleToCardRef]]
+@@ -382,6 +380,8 @@
+                                          [:alert_above_goal    {:optional true} [:maybe :boolean]]]
+    request]
+   (perms/check-has-application-permission :subscription false)
++  (when-let [dashboard-id (:dashboard_id body)]
++    (api/read-check (pulse.db/dashboard dashboard-id)))
+   ;; Check permissions on cards that exist. Placeholders and iframes don't matter.
+   (check-card-read-permissions
+    (remove (fn [{:keys [id display]}]
+@@ -392,6 +392,7 @@
+   (doseq [channel channels]
+     (pulse-channel/validate-email-domains channel))
+   (let [pulse (-> body
++                  (dissoc :id)
+                   (assoc :creator_id api/*current-user-id*)
+                   (assoc :disable_links
+                          (embed.util/is-modular-embedding-or-modular-embedding-sdk-request? request)))]
+diff --git a/src/metabase/pulse/api/unsubscribe.clj b/src/metabase/pulse/api/unsubscribe.clj
+index 8e0fb67bf2c..98e1e162b71 100644
+--- a/src/metabase/pulse/api/unsubscribe.clj
++++ b/src/metabase/pulse/api/unsubscribe.clj
+@@ -19,13 +19,11 @@
+ 
+ (def ^:private unsubscribe-throttler (throttle/make-throttler :unsubscribe, :attempts-threshold 50))
+ 
+-(defn- check-hash [pulse-id email hash ip-address]
++(def ^:private undo-token-audience "pulse-unsubscribe-undo")
++
++(defn- check-throttle! [request]
+   (when-not throttling-disabled?
+-    (throttle/check unsubscribe-throttler ip-address))
+-  (when (not= hash (messages/generate-pulse-unsubscribe-hash pulse-id email))
+-    (throw (ex-info (tru "Invalid hash.")
+-                    {:type        type
+-                     :status-code 400}))))
++    (throttle/check unsubscribe-throttler (request/ip-address request))))
+ 
+ ;; TODO (Cam 2025-11-25) please add a response schema to this API endpoint, it makes it easier for our customers to
+ ;; use our API + we will need it when we make auto-TypeScript-signature generation happen
+@@ -40,7 +38,9 @@
+                                      [:email    :string]
+                                      [:hash     :string]]
+    request]
+-  (check-hash pulse-id email hash (request/ip-address request))
++  (check-throttle! request)
++  (when (not= hash (messages/generate-pulse-unsubscribe-hash pulse-id email))
++    (throw (ex-info (tru "Invalid hash.") {:status-code 400})))
+   (t2/with-transaction [_conn]
+     (api/let-404 [pulse-channel (pulse.db/email-pulse-channel pulse-id)]
+       (let [emails (get-in pulse-channel [:details :emails])]
+@@ -50,29 +50,30 @@
+                           {:type        type
+                            :status-code 400}))))
+       (events/publish-event! :event/subscription-unsubscribe {:object {:email email}})
+-      {:status :success :title (:name (models.pulse/retrieve-notification pulse-id :archived false))})))
++      {:status     :success
++       :title      (:name (models.pulse/retrieve-notification pulse-id :archived false))
++       :undo_token (messages/unsubscribe-undo-token undo-token-audience pulse-id email)})))
+ 
+ ;; TODO (Cam 2025-11-25) please add a response schema to this API endpoint, it makes it easier for our customers to
+ ;; use our API + we will need it when we make auto-TypeScript-signature generation happen
+ ;;
+ #_{:clj-kondo/ignore [:metabase/validate-defendpoint-has-response-schema]}
+ (api.macros/defendpoint :post "/undo"
+-  "Allow non-users to undo an unsubscribe from pulses/subscriptions, with the hash given through email."
++  "Restore a pulse recipient using the token returned by a successful unsubscribe."
+   [_route-params
+    _query-params
+-   {:keys [email hash pulse-id]} :- [:map {:closed true}
+-                                     [:pulse-id ms/PositiveInt]
+-                                     [:email    :string]
+-                                     [:hash     :string]]
++   {undo-token :undo_token} :- [:map {:closed true} [:undo_token :string]]
+    request]
+-  (check-hash pulse-id email hash (request/ip-address request))
+-  (t2/with-transaction [_conn]
+-    (api/let-404 [pulse-channel (pulse.db/email-pulse-channel pulse-id)]
+-      (let [emails (get-in pulse-channel [:details :emails])]
+-        (if (some #{email} emails)
+-          (throw (ex-info (tru "Email for pulse-id already exists.")
+-                          {:type        type
+-                           :status-code 400}))
+-          (pulse.db/update-pulse-channel! (:id pulse-channel) (-> pulse-channel (dissoc :id) (update-in [:details :emails] conj email)))))
+-      (events/publish-event! :event/subscription-unsubscribe-undo {:object {:email email}})
+-      {:status :success :title (:name (models.pulse/retrieve-notification pulse-id :archived false))})))
++  (check-throttle! request)
++  (let [{:keys [email] pulse-id :id} (messages/unsubscribe-undo-claims undo-token-audience undo-token)]
++    (t2/with-transaction [_conn]
++      (api/let-404 [pulse-channel (pulse.db/email-pulse-channel pulse-id)]
++        (let [emails (get-in pulse-channel [:details :emails])]
++          (if (some #{email} emails)
++            (throw (ex-info (tru "Email for pulse-id already exists.")
++                            {:type        type
++                             :status-code 400}))
++            (pulse.db/update-pulse-channel! (:id pulse-channel)
++                                            (-> pulse-channel (dissoc :id) (update-in [:details :emails] conj email)))))
++        (events/publish-event! :event/subscription-unsubscribe-undo {:object {:email email}})
++        {:status :success :title (:name (models.pulse/retrieve-notification pulse-id :archived false))}))))
+diff --git a/test/metabase/pulse/api/pulse_test.clj b/test/metabase/pulse/api/pulse_test.clj
+index 520be18e156..1e671b77668 100644
+--- a/test/metabase/pulse/api/pulse_test.clj
++++ b/test/metabase/pulse/api/pulse_test.clj
+@@ -14,6 +14,7 @@
+    [metabase.collections.models.collection :as collection]
+    [metabase.driver :as driver]
+    [metabase.lib.core :as lib]
++   [metabase.lib.metadata :as lib.metadata]
+    [metabase.models.interface :as mi]
+    [metabase.notification.send :as notification.send]
+    [metabase.notification.test-util :as notification.tu]
+@@ -1132,6 +1133,7 @@
+         (mt/dataset sad-toucan-incidents
+           (mt/with-temp [:model/Collection collection {}
+                          :model/Dashboard {dashboard-id :id} {:name       "Daily Sad Toucans"
++                                                              :collection_id (:id collection)
+                                                               :parameters [{:name    "X"
+                                                                             :slug    "x"
+                                                                             :id      "__X__"
+@@ -1169,7 +1171,8 @@
+     (mt/with-non-admin-groups-no-root-collection-perms
+       (mt/with-fake-inbox
+         (mt/with-temp [:model/Collection collection {}
+-                       :model/Dashboard  {dashboard-id :id} {:name "Daily Sad Toucans"}
++                       :model/Dashboard  {dashboard-id :id} {:name "Daily Sad Toucans"
++                                                             :collection_id (:id collection)}
+                        :model/Card       card {:dataset_query (mt/mbql-query venues {:aggregation [[:count]]})}]
+           (perms/grant-collection-readwrite-permissions! (perms-group/all-users) collection)
+           (api.card-test/with-cards-in-readable-collection! [card]
+@@ -1188,24 +1191,28 @@
+                      (-> channel-messages :channel/email first :subject))))))))))
+ 
+ (deftest send-test-pulse-to-non-user-test
+-  (testing "sending test email to non user won't include unsubscribe link (#43391)"
++  (testing "a test email omits the unsubscribe link even when the request names another user's subscription"
+     (mt/with-non-admin-groups-no-root-collection-perms
+       (mt/with-fake-inbox
+         (mt/dataset sad-toucan-incidents
+           (mt/with-temp [:model/Collection collection {}
+                          :model/Dashboard {dashboard-id :id} {:name       "Unsaved Subscription Test"
++                                                              :collection_id (:id collection)
+                                                               :parameters [{:name    "X"
+                                                                             :slug    "x"
+                                                                             :id      "__X__"
+                                                                             :type    "category"
+                                                                             :default 3}]}
+-                         :model/Card       card  {:dataset_query (mt/mbql-query incidents {:aggregation [[:count]]})}]
++                         :model/Card       card  {:dataset_query (mt/mbql-query incidents {:aggregation [[:count]]})}
++                         :model/Pulse      {pulse-id :id} {:creator_id (mt/user->id :crowberto)
++                                                           :dashboard_id dashboard-id}]
+             (perms/grant-collection-readwrite-permissions! (perms-group/all-users) collection)
+             (api.card-test/with-cards-in-readable-collection! [card]
+               (let [channel-messages (pulse.test-util/with-captured-channel-send-messages!
+                                        (is (= {:ok true}
+                                               (mt/user-http-request :rasta :post 200 "pulse/test"
+-                                                                    {:name          (mt/random-name)
++                                                                    {:id            pulse-id
++                                                                     :name          (mt/random-name)
+                                                                      :dashboard_id  dashboard-id
+                                                                      :cards         [{:id                (:id card)
+                                                                                       :include_csv       false
+@@ -1226,6 +1233,23 @@
+                         :recipient-type nil}
+                        (mt/summarize-multipart-single-email (-> channel-messages :channel/email first) #"Unsaved Subscription Test" #"Unsubscribe")))))))))))
+ 
++(deftest send-test-pulse-requires-dashboard-read-access-test
++  (mt/with-non-admin-groups-no-root-collection-perms
++    (mt/with-temp [:model/Dashboard {dashboard-id :id} {:name "Confidential dashboard"}
++                   :model/Card       card             {:dataset_query (lib/query (mt/metadata-provider)
++                                                                                 (lib.metadata/table (mt/metadata-provider) (mt/id :venues)))}]
++      (api.card-test/with-cards-in-readable-collection! [card]
++        (is (empty?
++             (pulse.test-util/with-captured-channel-send-messages!
++               (mt/user-http-request :rasta :post 403 "pulse/test"
++                                     {:name         "Preview"
++                                      :dashboard_id dashboard-id
++                                      :cards        [{:id                (:id card)
++                                                      :include_csv       false
++                                                      :include_xls       false
++                                                      :dashboard_card_id nil}]
++                                      :channels     [daily-email-channel]}))))))))
++
+ (deftest send-test-alert-with-http-channel-test
+   (testing "POST /api/pulse/test send test alert to a http channel"
+     (notification.tu/with-send-notification-sync
