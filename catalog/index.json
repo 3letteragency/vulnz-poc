@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-15T17:36:46.19624778Z",
+  "generated_at": "2026-12-15T17:48:59.588312545Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -34,6 +34,23 @@
       "verified_at": "2026-12-15T15:46:00Z",
       "vulnerable": "1.41.1: viewer with read_data on MCPFilterMovie only is denied a direct Author read, but a hybrid filter hasAuthor -\u003e MCPFilterAuthor.name == \"Frank Herbert\" returns Dune; a different authored value returns no rows",
       "fixed": "1.41.2: the same cross-reference filter and its miss both return isError=true, forbidden read_data on MCPFilterAuthor; root and plain-property filters still succeed",
+      "visibility": "public"
+    },
+    {
+      "poc_id": "vulnz-241",
+      "signal_id": 241,
+      "signal_uid": "multibranch:redis/redis:2026-12-08",
+      "revision": 1,
+      "status": "verified",
+      "path": "poc/vulnz-241",
+      "path_commit": "0fe97af503a0adb572d451576048f6b204b2606f",
+      "verified_commit": "0fe97af503a0adb572d451576048f6b204b2606f",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/0fe97af503a0adb572d451576048f6b204b2606f/poc/vulnz-241",
+      "attestation": null,
+      "verifier": "verify.sh",
+      "verified_at": "2026-12-15T17:44:53Z",
+      "vulnerable": "8.8.5: unprivileged +multi+exec+acl+eval user self-DELUSERs inside MULTI; the queued EVAL writes secret=pwned as default, ACL LOG stays empty, and a revoked BLPOP consumes the pushed element; the client itself receives no reply (io-error)",
+      "fixed": "8.8.6: same transaction leaves secret nil and logs username=(unpriv) object=eval context=multi reason=command; the revoked BLPOP leaves the element in the list",
       "visibility": "public"
     },
     {
