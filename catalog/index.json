@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-15T17:32:49.839808972Z",
+  "generated_at": "2026-12-15T17:36:46.19624778Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -85,6 +85,23 @@
       "verified_at": "2026-12-15T13:19:16Z",
       "vulnerable": "26.11.18.10: as poc_user (row policy USING id = 1) CREATE TABLE poc.copy_url AS poc.url_src returns HTTP 200 and the copy returns rows 1:alpha,2:TOPSECRET, the second hidden by the policy; the copy kept the URL engine credentials (the data endpoint requires basic auth)",
       "fixed": "26.11.19.9: the same statement returns HTTP 403, Code 497 ACCESS_DENIED 'Cannot copy the credentials in the definition of poc.url_src because a row policy applies to it'; the copy does not exist; after DROP ROW POLICY the same copy succeeds (control)",
+      "visibility": "public"
+    },
+    {
+      "poc_id": "vulnz-5662",
+      "signal_id": 5662,
+      "signal_uid": "multibranch:nats-io/nats-server:2026-12-15",
+      "revision": 3,
+      "status": "verified",
+      "path": "poc/vulnz-5662",
+      "path_commit": "cb9da7e26f1b206607d7b444783c7168f069d4ec",
+      "verified_commit": "cb9da7e26f1b206607d7b444783c7168f069d4ec",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/cb9da7e26f1b206607d7b444783c7168f069d4ec/poc/vulnz-5662",
+      "attestation": null,
+      "verifier": "verify.sh",
+      "verified_at": "2026-12-15T17:32:58Z",
+      "vulnerable": "v2.14.10, operator mode + AUTH account external authorization: client presents a sentinel user JWT issued by AUTH but signs the nonce with a different key. Server logs 'Signature not verified', then publishes a second $SYS.REQ.USER.AUTH request in account $G (callout_publishes 1 -\u003e 2) whose decoded payload carries the client JWT subject and cleartext password 'not-the-owner', waits 'Authorization callout response not received in time on account \"$G\"' (~2000 ms), and rejects with -ERR 'Authorization Violation'. The AUTH-account callout service receives 0 requests for this client.",
+      "fixed": "v2.14.11, same topology and inputs: 'Signature not verified' then immediate -ERR 'Authorization Violation' (~2 ms), no second $SYS.REQ.USER.AUTH publish, no callout-timeout log line. Controls on both builds: valid APP user JWT connects + echoes; valid sentinel is delegated once to the callout and the client is placed into APP (APP monitor receives the message); a no-JWT client is rejected with 0 callout requests.",
       "visibility": "public"
     },
     {
