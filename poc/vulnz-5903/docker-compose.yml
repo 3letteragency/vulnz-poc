@@ -1,0 +1,14 @@
+services:
+  verify:
+    build: .
+    image: vulnz-5903:local
+    network_mode: none
+    init: true
+    read_only: false
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    # No ports, no volumes, no host mounts, no secrets.

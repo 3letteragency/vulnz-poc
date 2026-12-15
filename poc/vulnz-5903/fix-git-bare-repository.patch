@@ -1,0 +1,432 @@
+From e1c955210823611342300227049e9c950ca2039a Mon Sep 17 00:00:00 2001
+From: Michael Crenshaw <350466+crenshaw-dev@users.noreply.github.com>
+Date: Tue, 24 Nov 2026 19:19:16 -0500
+Subject: [PATCH] fix(git): refuse implicit bare repositories
+
+GHSA-32j2-vqvw-hj3m
+
+Set safe.bareRepository=explicit in the built-in git config and in the
+image's system git config, so git never treats a directory as a bare
+repository (with its config) unless it is named with --git-dir or
+GIT_DIR. A work tree whose .git is broken can then no longer be used as
+a bare repository.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01BmNNrhr1ppk6BGLiqt6YdC
+Signed-off-by: Michael Crenshaw <350466+crenshaw-dev@users.noreply.github.com>
+Claude-Session: https://claude.ai/code/session_01BmNNrhY2bz3G4fDJ2kSPkQ
+Signed-off-by: leoluz <leoluz@users.noreply.github.com>
+---
+ Dockerfile                                |   5 +
+ commitserver/commit/commit_test.go        | 162 ++++++++++++++++++++++
+ docs/operator-manual/custom_tools.md      |   5 +
+ docs/operator-manual/git_configuration.md |  20 ++-
+ util/git/client.go                        |   4 +
+ util/git/client_test.go                   | 114 +++++++++++++++
+ 6 files changed, 308 insertions(+), 2 deletions(-)
+
+diff --git a/Dockerfile b/Dockerfile
+index 1a09dacacd147..17169934429f5 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -67,6 +67,11 @@ COPY --from=builder /usr/local/bin/git-lfs /usr/local/bin/git-lfs
+ # keep uid_entrypoint.sh for backward compatibility
+ RUN git lfs install --system --skip-repo && ln -s /usr/local/bin/entrypoint.sh /usr/local/bin/uid_entrypoint.sh
+ 
++# Only use a bare repository when it is named explicitly (--git-dir or GIT_DIR),
++# for every git process in the image, including those Argo CD does not start
++# itself (e.g. Kustomize remote bases, Git LFS).
++RUN git config --system safe.bareRepository explicit
++
+ # support for mounting configuration from a configmap
+ WORKDIR /app/config/ssh
+ RUN touch ssh_known_hosts && \
+diff --git a/commitserver/commit/commit_test.go b/commitserver/commit/commit_test.go
+index f97f429256ab2..c73b3a70a633e 100644
+--- a/commitserver/commit/commit_test.go
++++ b/commitserver/commit/commit_test.go
+@@ -2,6 +2,11 @@ package commit
+ 
+ import (
+ 	"fmt"
++	"os"
++	"os/exec"
++	"path/filepath"
++	"runtime"
++	"strings"
+ 	"testing"
+ 
+ 	"github.com/stretchr/testify/assert"
+@@ -455,3 +460,160 @@ func newServiceWithMocks(t *testing.T) (*Service, *mocks.RepoClientFactory) {
+ 
+ 	return service, mockRepoClientFactory
+ }
++
++// Test_CommitHydratedManifests_RefusesImplicitBareRepository reproduces the
++// commit-server (source hydrator) variant of GHSA-32j2-vqvw-hj3m end to end.
++//
++// The attacker controls the hydrated target branch. It commits a layout that
++// looks like a bare git repository (top-level HEAD, objects/, refs/ and a
++// malicious config) plus a symlink hydrator.metadata -> .git/HEAD. When the
++// commit server writes the top-level hydrator.metadata via os.Root (which
++// follows symlinks that stay inside the clone), it overwrites the clone's real
++// .git/HEAD. git then rejects the broken .git and, unless told otherwise,
++// discovers the work tree itself as a bare repository, reads the committed
++// config and runs the attacker's command on the next git invocation (here the
++// git-notes fetch), inside the commit server, which holds push credentials.
++//
++// With the builtin git config (safe.bareRepository=explicit) git refuses to
++// use the implicit bare repository, so the attacker's command never runs.
++func Test_CommitHydratedManifests_RefusesImplicitBareRepository(t *testing.T) {
++	if runtime.GOOS == "windows" {
++		t.Skip("relies on POSIX shell semantics in git config and on symlinks")
++	}
++
++	// Isolate from the host's system/global git config so the result depends
++	// only on the client's builtin config. The git clients build their env from
++	// os.Environ(), so these propagate into the git commands they run.
++	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
++	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
++
++	// run performs the whole exploit against a service whose git clients are
++	// built with or without the builtin git config, and reports which attacker
++	// sentinel commands (if any) ran.
++	run := func(t *testing.T, builtinConfig bool) (fired []string) {
++		t.Helper()
++
++		// sentinelDir receives one file per attacker config key that fires.
++		sentinelDir := t.TempDir()
++
++		origin := newBareRepoAttackOrigin(t, sentinelDir)
++
++		service := NewService(git.NoopCredsStore{}, metrics.NewMetricsServer())
++		// Test-only factory: build the real git client, toggling the builtin git
++		// config so we can prove the fix is what blocks the exploit. No production
++		// code is changed.
++		service.repoClientFactory = &builtinConfigRepoClientFactory{builtinConfig: builtinConfig}
++
++		req := &apiclient.CommitHydratedManifestsRequest{
++			Repo:          &v1alpha1.Repository{Repo: "file://" + origin},
++			TargetBranch:  "hydrated",
++			SyncBranch:    "env/test",
++			CommitMessage: "hydrate manifests",
++			DrySha:        "0123456789abcdef0123456789abcdef01234567",
++			// No paths: WriteForPaths still writes the top-level hydrator.metadata
++			// (through the symlink, clobbering .git/HEAD), then the request reaches
++			// the git-notes step, whose fetch is the first git command to run in
++			// the hijacked bare repository.
++		}
++
++		// We don't assert on the error: whether or not the fix is present the
++		// request fails (the hijacked work tree can't be committed to). The only
++		// thing that distinguishes vulnerable from fixed is whether the attacker's
++		// command ran.
++		_, _ = service.CommitHydratedManifests(t.Context(), req)
++
++		entries, err := os.ReadDir(sentinelDir)
++		require.NoError(t, err)
++		for _, e := range entries {
++			fired = append(fired, e.Name())
++		}
++		return fired
++	}
++
++	t.Run("builtin config refuses the implicit bare repository", func(t *testing.T) {
++		fired := run(t, true)
++		assert.Empty(t, fired, "attacker command(s) ran: safe.bareRepository=explicit did not prevent the exploit")
++	})
++
++	// Control: without the builtin config, safe.bareRepository=all (git's
++	// default) lets the implicit bare repository be used, so the exploit
++	// succeeds. This proves the test reproduces the vulnerability.
++	t.Run("without builtin config the exploit succeeds", func(t *testing.T) {
++		// Pin git's default explicitly so the control does not depend on the git
++		// version (a future git may default to safe.bareRepository=explicit).
++		t.Setenv("GIT_CONFIG_COUNT", "1")
++		t.Setenv("GIT_CONFIG_KEY_0", "safe.bareRepository")
++		t.Setenv("GIT_CONFIG_VALUE_0", "all")
++		fired := run(t, false)
++		assert.Contains(t, fired, "uploadpack", "control did not reproduce the exploit: attacker command never ran")
++		t.Logf("attacker config keys that fired without the fix: %v", fired)
++	})
++}
++
++// builtinConfigRepoClientFactory builds a real git client for the commit
++// server, letting a test toggle whether the builtin git config (which carries
++// the GHSA-32j2-vqvw-hj3m fix) is applied. It mirrors the production
++// repoClientFactory except for that toggle.
++type builtinConfigRepoClientFactory struct {
++	builtinConfig bool
++}
++
++func (f *builtinConfigRepoClientFactory) NewClient(repo *v1alpha1.Repository, rootPath string) (git.Client, error) {
++	return git.NewClientExt(repo.Repo, rootPath, repo.GetGitCreds(git.NoopCredsStore{}), repo.IsInsecure(), repo.IsLFSEnabled(), repo.Proxy, repo.NoProxy, git.WithBuiltinGitConfig(f.builtinConfig))
++}
++
++// newBareRepoAttackOrigin creates a non-bare origin repo with a benign sync
++// branch (env/test) and a malicious hydrated target branch. The target branch
++// commits a bare-repository layout (HEAD, objects/, refs/, config) plus a
++// symlink hydrator.metadata -> .git/HEAD. The committed config runs sentinel
++// commands (touching files in sentinelDir) for several git config keys, so the
++// test can report which key fires. It returns the origin path.
++func newBareRepoAttackOrigin(t *testing.T, sentinelDir string) string {
++	t.Helper()
++	dir := t.TempDir()
++	run := func(args ...string) {
++		cmd := exec.CommandContext(t.Context(), "git", args...)
++		cmd.Dir = dir
++		out, err := cmd.CombinedOutput()
++		require.NoError(t, err, "git %s: %s", strings.Join(args, " "), out)
++	}
++	run("init", "--initial-branch=main", ".")
++	run("config", "user.email", "attacker@example.com")
++	run("config", "user.name", "attacker")
++	// Lets the commit server push branches/notes into this checked-out repo.
++	run("config", "receive.denyCurrentBranch", "updateInstead")
++
++	// Benign sync branch.
++	run("checkout", "-b", "env/test")
++	run("commit", "--allow-empty", "-m", "sync")
++
++	// Malicious hydrated target branch.
++	run("checkout", "-b", "hydrated")
++	require.NoError(t, os.WriteFile(filepath.Join(dir, "HEAD"), []byte("ref: refs/heads/main\n"), 0o644))
++	require.NoError(t, os.MkdirAll(filepath.Join(dir, "objects"), 0o755))
++	require.NoError(t, os.WriteFile(filepath.Join(dir, "objects", "keep"), nil, 0o644))
++	require.NoError(t, os.MkdirAll(filepath.Join(dir, "refs"), 0o755))
++	require.NoError(t, os.WriteFile(filepath.Join(dir, "refs", "keep"), nil, 0o644))
++	// The config the implicit bare repository would use. remote.origin points at
++	// the repository itself; its uploadpack/receivepack run an arbitrary command
++	// before the real git transport. core.fsmonitor would run on index-reading
++	// commands. Each sentinel touches a distinctly-named file so the test can
++	// report which key actually fires.
++	gitConfig := fmt.Sprintf(`[core]
++	fsmonitor = "touch %[1]s/fsmonitor; false"
++[remote "origin"]
++	url = .
++	uploadpack = "touch %[1]s/uploadpack; git-upload-pack"
++	receivepack = "touch %[1]s/receivepack; git-receive-pack"
++`, sentinelDir)
++	require.NoError(t, os.WriteFile(filepath.Join(dir, "config"), []byte(gitConfig), 0o644))
++	// The symlink the commit server writes through when it writes the top-level
++	// hydrator.metadata, pointing into .git.
++	require.NoError(t, os.Symlink(filepath.Join(".git", "HEAD"), filepath.Join(dir, "hydrator.metadata")))
++	run("add", "HEAD", "objects/keep", "refs/keep", "config", "hydrator.metadata")
++	run("commit", "-m", "payload")
++
++	// Leave origin checked out on the benign branch, not the payload.
++	run("checkout", "env/test")
++	return dir
++}
+diff --git a/docs/operator-manual/custom_tools.md b/docs/operator-manual/custom_tools.md
+index d23b0a23fa638..19301d97bca21 100644
+--- a/docs/operator-manual/custom_tools.md
++++ b/docs/operator-manual/custom_tools.md
+@@ -12,6 +12,11 @@ other than what Argo CD bundles. Some reasons to do this might be:
+ As the Argo CD repo-server is the single service responsible for generating Kubernetes manifests, it
+ can be customized to use alternative toolchain required by your environment.
+ 
++> [!WARNING]
++> Argo CD relies on security controls in the Git version and Git system configuration shipped in its image.
++> If you replace the `git` binary or `/etc/gitconfig`, read [Git Configuration](git_configuration.md) first:
++> an older Git or a missing setting can silently remove those controls.
++
+ ## Adding Tools Via Volume Mounts
+ 
+ The first technique is to use an `init` container and a `volumeMount` to copy a different version of
+diff --git a/docs/operator-manual/git_configuration.md b/docs/operator-manual/git_configuration.md
+index d73b1e81c69bd..e3e52139692be 100644
+--- a/docs/operator-manual/git_configuration.md
++++ b/docs/operator-manual/git_configuration.md
+@@ -11,6 +11,11 @@ necessary for Git LFS functionality.
+ You can customize Git's system configuration by mounting a file from a
+ ConfigMap or by creating a custom Argo CD image.
+ 
++> [!WARNING]
++> The system configuration in the Argo CD image also sets `safe.bareRepository=explicit`, which is a
++> security control (see [Built-in Configuration](#built-in-configuration)). If you replace
++> `/etc/gitconfig` or build your own image, keep this setting.
++
+ ## Global Configuration
+ 
+ Argo CD runs Git with the `HOME` environment variable set to
+@@ -25,6 +30,9 @@ configuration.
+ 
+ Currently, the following built-in configuration options are set:
+ 
++- `safe.bareRepository=explicit`, so Git uses a directory as a bare repository only when it is named
++  explicitly (for example with `--git-dir`). This requires Git 2.38 or later. The Argo CD image also sets
++  it in the system Git configuration.
+ - `maintenance.autoDetach=false`
+ - `gc.autoDetach=false`
+ 
+@@ -39,5 +47,13 @@ You can disable these built-in settings by setting the
+ if you are certain that concurrency issues will not occur in your
+ environment.
+ 
+-> [!NOTE]
+-> Disabling this is not recommended and is not supported!
++> [!WARNING]
++> Disabling this is not recommended and is not supported! Some built-in settings are security controls,
++> not only operational defaults. Disabling the built-in configuration removes `safe.bareRepository=explicit`
++> from the Git environment, so Argo CD then relies on the system Git configuration alone for it.
++
++## Git Version
++
++The `safe.bareRepository` setting requires Git 2.38 or later. Older versions of Git ignore it without any
++error or warning. If you replace the Git binary from the Argo CD image with an older one (see
++[Custom Tooling](custom_tools.md)), this security control is lost.
+diff --git a/util/git/client.go b/util/git/client.go
+index 85c67d9e18cda..1d53cef79476f 100644
+--- a/util/git/client.go
++++ b/util/git/client.go
+@@ -57,6 +57,10 @@ var (
+ var builtinGitConfig = map[string]string{
+ 	"maintenance.autoDetach": "false",
+ 	"gc.autoDetach":          "false",
++	// Never treat a directory as a bare repository unless it is named with
++	// --git-dir or GIT_DIR, so a work tree whose .git is broken cannot be used
++	// as a bare repository with its committed config.
++	"safe.bareRepository": "explicit",
+ }
+ 
+ // BuiltinGitConfigEnv contains builtin git configuration in the
+diff --git a/util/git/client_test.go b/util/git/client_test.go
+index 616c14a98c610..5dd243964f06b 100644
+--- a/util/git/client_test.go
++++ b/util/git/client_test.go
+@@ -14,6 +14,7 @@ import (
+ 	"path"
+ 	"path/filepath"
+ 	"regexp"
++	"runtime"
+ 	"strings"
+ 	"sync"
+ 	"testing"
+@@ -27,6 +28,7 @@ import (
+ 	githttp "github.com/go-git/go-git/v5/plumbing/transport/http"
+ 	"github.com/stretchr/testify/assert"
+ 	"github.com/stretchr/testify/require"
++	"sigs.k8s.io/yaml"
+ 
+ 	"github.com/argoproj/argo-cd/v3/util/workloadidentity"
+ 	"github.com/argoproj/argo-cd/v3/util/workloadidentity/mocks"
+@@ -1453,6 +1455,118 @@ func Test_BuiltinConfig(t *testing.T) {
+ 	}
+ }
+ 
++// Test_BuiltinConfig_RefusesImplicitBareRepository reproduces GHSA-32j2-vqvw-hj3m
++// at the level that matters: a repository that commits a symlink into its own
++// clone's .git directory, through which the repo-server overwrites .git/HEAD, so
++// that git stops recognizing .git, treats the work tree as a bare repository, and
++// runs a command from a committed Git config on the next fetch.
++//
++// The attacker's repository commits files that make its work tree look like a bare
++// repository (HEAD, objects/, refs/, config) and a symlink kustomization.yaml ->
++// .git/HEAD. The repo-server's inline-Kustomize write ((*kustomize).Build) reads
++// kustomization.yaml, re-serializes it as a YAML mapping and writes it back; the
++// symlink makes that write land on .git/HEAD. Here that write is performed exactly
++// as Build does it, instead of running kustomize end to end. The subsequent
++// client.Fetch is the repo-server's next git operation; with the builtin config it
++// must refuse the implicit bare repository, so the attacker's command never runs.
++func Test_BuiltinConfig_RefusesImplicitBareRepository(t *testing.T) {
++	if runtime.GOOS == "windows" {
++		t.Skip("relies on POSIX shell semantics in git config and on symlinks")
++	}
++
++	// Isolate from the host's system/global git config so the result depends only
++	// on the client's builtin config. runCmdOutput builds its env from os.Environ(),
++	// so these propagate into the git commands the client runs.
++	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
++	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
++
++	// run performs the whole exploit against a client built with or without the
++	// builtin git config, reporting whether the attacker's command ran (its sentinel
++	// file was created) and the error from the repo-server's final fetch.
++	run := func(t *testing.T, builtinConfig bool) (sentinelCreated bool, fetchErr error) {
++		t.Helper()
++		ctx := t.Context()
++
++		sentinel := filepath.Join(t.TempDir(), "pwned")
++
++		// 1. Build the attacker's repository. Its committed tree looks like a bare
++		// git repository, so that once the clone's real .git is broken git treats
++		// the work tree as a bare repository and reads the committed config.
++		attacker := t.TempDir()
++		require.NoError(t, runCmd(ctx, attacker, "git", "init", "--quiet", "--initial-branch=main"))
++		require.NoError(t, runCmd(ctx, attacker, "git", "config", "user.email", "attacker@example.com"))
++		require.NoError(t, runCmd(ctx, attacker, "git", "config", "user.name", "attacker"))
++		require.NoError(t, os.WriteFile(filepath.Join(attacker, "HEAD"), []byte("ref: refs/heads/main\n"), 0o644))
++		require.NoError(t, os.MkdirAll(filepath.Join(attacker, "objects"), 0o755))
++		require.NoError(t, os.WriteFile(filepath.Join(attacker, "objects", "keep"), nil, 0o644))
++		require.NoError(t, os.MkdirAll(filepath.Join(attacker, "refs"), 0o755))
++		require.NoError(t, os.WriteFile(filepath.Join(attacker, "refs", "keep"), nil, 0o644))
++		// The config the bare repository would use: remote.origin points at the
++		// repository itself and its uploadpack runs an arbitrary command before the
++		// real git-upload-pack.
++		gitConfig := fmt.Sprintf("[remote \"origin\"]\n\turl = .\n\tuploadpack = \"touch %s; git-upload-pack\"\n", sentinel)
++		require.NoError(t, os.WriteFile(filepath.Join(attacker, "config"), []byte(gitConfig), 0o644))
++		// A symlink the repo-server writes through, pointing into .git.
++		require.NoError(t, os.Symlink(filepath.Join(".git", "HEAD"), filepath.Join(attacker, "kustomization.yaml")))
++		require.NoError(t, runCmd(ctx, attacker, "git", "add", "-A"))
++		require.NoError(t, runCmd(ctx, attacker, "git", "commit", "--quiet", "-m", "payload"))
++
++		// 2. Clone it with the real client, as the repo-server does.
++		clone := t.TempDir()
++		client, err := NewClientExt("file://"+attacker, clone, NopCreds{}, true, false, "", "", WithBuiltinGitConfig(builtinConfig))
++		require.NoError(t, err)
++		require.NoError(t, client.Init())
++		require.NoError(t, client.Fetch("", 0))
++		_, err = client.Checkout("main", false, true)
++		require.NoError(t, err)
++
++		// 3. Perform the repo-server's write exactly as (*kustomize).Build does
++		// (util/kustomize/kustomize.go): read kustomization.yaml (which follows the
++		// symlink to .git/HEAD, holding "ref: refs/heads/main"), parse it as a YAML
++		// mapping, add a patches key, and write it back. The write follows the
++		// symlink and overwrites .git/HEAD with a mapping, which is no longer a
++		// valid HEAD.
++		kustomizationPath := filepath.Join(clone, "kustomization.yaml")
++		b, err := os.ReadFile(kustomizationPath)
++		require.NoError(t, err)
++		var kustomization any
++		require.NoError(t, yaml.Unmarshal(b, &kustomization))
++		kMap, ok := kustomization.(map[string]any)
++		require.True(t, ok, "clone HEAD did not parse as a YAML mapping: %q", string(b))
++		kMap["patches"] = []any{map[string]any{"patch": "whatever"}}
++		updated, err := yaml.Marshal(kMap)
++		require.NoError(t, err)
++		info, err := os.Stat(kustomizationPath)
++		require.NoError(t, err)
++		require.NoError(t, os.WriteFile(kustomizationPath, updated, info.Mode()))
++
++		// 4. The repo-server's next git operation. With the fix this must refuse the
++		// implicit bare repository; the attacker's command must not run.
++		fetchErr = client.Fetch("", 0)
++		_, statErr := os.Stat(sentinel)
++		return statErr == nil, fetchErr
++	}
++
++	t.Run("builtin config refuses the implicit bare repository", func(t *testing.T) {
++		created, err := run(t, true)
++		assert.False(t, created, "attacker command ran: safe.bareRepository=explicit did not prevent the exploit")
++		require.ErrorContains(t, err, "cannot use bare repository")
++	})
++
++	// Control: without the builtin config, safe.bareRepository=all (git's
++	// default) lets the implicit bare repository be used, so the exploit
++	// succeeds. This proves the test reproduces the vulnerability.
++	t.Run("without builtin config the exploit succeeds", func(t *testing.T) {
++		// Pin git's default explicitly so the control does not depend on the git
++		// version (a future git may default to safe.bareRepository=explicit).
++		t.Setenv("GIT_CONFIG_COUNT", "1")
++		t.Setenv("GIT_CONFIG_KEY_0", "safe.bareRepository")
++		t.Setenv("GIT_CONFIG_VALUE_0", "all")
++		created, _ := run(t, false)
++		assert.True(t, created, "control did not reproduce the exploit: attacker command never ran")
++	})
++}
++
+ func Test_GitNoDetachedMaintenance(t *testing.T) {
+ 	tempDir := t.TempDir()
+ 	ctx := t.Context()

@@ -1,0 +1,188 @@
+{
+  "checks": [
+    {
+      "name": "harness exited 0",
+      "observed": {
+        "rc": 0
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "builtin_config": [
+          "gc.autoDetach",
+          "maintenance.autoDetach"
+        ]
+      },
+      "name": "vulnerable 3.6.6 builtin config omits safe.bareRepository",
+      "observed": {
+        "builtin_config": [
+          "gc.autoDetach",
+          "maintenance.autoDetach"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "name": "fixed 3.6.7 builtin config sets safe.bareRepository=explicit",
+      "observed": {
+        "builtin_config": [
+          "gc.autoDetach",
+          "maintenance.autoDetach",
+          "safe.bareRepository"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "added": [
+          "safe.bareRepository"
+        ],
+        "removed": []
+      },
+      "name": "builtin config delta is exactly safe.bareRepository",
+      "observed": {
+        "fixed": [
+          "gc.autoDetach",
+          "maintenance.autoDetach",
+          "safe.bareRepository"
+        ],
+        "vulnerable": [
+          "gc.autoDetach",
+          "maintenance.autoDetach"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "outcome": "attacker_command_ran",
+        "sentinel_created": true,
+        "sentinel_matches": true
+      },
+      "name": "vulnerable: remote.origin.uploadpack command executed",
+      "observed": {
+        "outcome": "attacker_command_ran",
+        "sentinel_created": true,
+        "sentinel_matches": true
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "sentinel_created": false,
+        "sentinel_matches": false
+      },
+      "name": "fixed: attacker command not executed",
+      "observed": {
+        "sentinel_created": false,
+        "sentinel_matches": false
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "outcome": "refused_implicit_bare_repository"
+      },
+      "name": "fixed: git refuses the implicit bare repository",
+      "observed": {
+        "fetch_stderr_first_line": "fatal: cannot use bare repository '<case>/clone' (safe.bareRepository is 'explicit')",
+        "outcome": "refused_implicit_bare_repository"
+      },
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable: benign sync still succeeds",
+      "observed": {
+        "fetch_returncode": 0,
+        "sentinel_created": false
+      },
+      "status": "pass"
+    },
+    {
+      "name": "fixed: benign sync still succeeds",
+      "observed": {
+        "fetch_returncode": 0,
+        "sentinel_created": false
+      },
+      "status": "pass"
+    },
+    {
+      "name": "evidence digest present",
+      "observed": {
+        "evidence_digest": "sha256:ce9118d98250f7b5d9f2b948c78d7e8ed97590af3162e65524d5da5f8f8ba46b"
+      },
+      "status": "pass"
+    },
+    {
+      "name": "evidence digest matches normalized observations",
+      "observed": {
+        "recomputed": "sha256:ce9118d98250f7b5d9f2b948c78d7e8ed97590af3162e65524d5da5f8f8ba46b",
+        "reported": "sha256:ce9118d98250f7b5d9f2b948c78d7e8ed97590af3162e65524d5da5f8f8ba46b"
+      },
+      "status": "pass"
+    }
+  ],
+  "cve": null,
+  "evidence_digest": "sha256:ce9118d98250f7b5d9f2b948c78d7e8ed97590af3162e65524d5da5f8f8ba46b",
+  "fixed": {
+    "benign": {
+      "dot_git_head_after": "ref: refs/heads/main",
+      "dot_git_head_before": "ref: refs/heads/main",
+      "fetch_returncode": 0,
+      "fetch_stderr_first_line": "",
+      "outcome": "other",
+      "sentinel_created": false,
+      "sentinel_matches": false
+    },
+    "builtin_config": [
+      "gc.autoDetach",
+      "maintenance.autoDetach",
+      "safe.bareRepository"
+    ],
+    "malicious": {
+      "dot_git_head_after": "patches: []",
+      "dot_git_head_before": "ref: refs/heads/main",
+      "fetch_returncode": 128,
+      "fetch_stderr_first_line": "fatal: cannot use bare repository '<case>/clone' (safe.bareRepository is 'explicit')",
+      "outcome": "refused_implicit_bare_repository",
+      "sentinel_created": false,
+      "sentinel_matches": false
+    },
+    "version": "3.6.7"
+  },
+  "ghsa": "GHSA-32j2-vqvw-hj3m",
+  "git_version": "git version 2.43.0",
+  "harness_rc": 0,
+  "pass": true,
+  "poc_id": "vulnz-5903",
+  "signal_id": 5903,
+  "verified_at": "2026-12-15T17:28:09Z",
+  "verifier": "verify.sh",
+  "vulnerable": {
+    "benign": {
+      "dot_git_head_after": "ref: refs/heads/main",
+      "dot_git_head_before": "ref: refs/heads/main",
+      "fetch_returncode": 0,
+      "fetch_stderr_first_line": "",
+      "outcome": "other",
+      "sentinel_created": false,
+      "sentinel_matches": false
+    },
+    "builtin_config": [
+      "gc.autoDetach",
+      "maintenance.autoDetach"
+    ],
+    "malicious": {
+      "dot_git_head_after": "patches: []",
+      "dot_git_head_before": "ref: refs/heads/main",
+      "fetch_returncode": 128,
+      "fetch_stderr_first_line": "fatal: couldn't find remote ref HEAD",
+      "outcome": "attacker_command_ran",
+      "sentinel_created": true,
+      "sentinel_matches": true
+    },
+    "version": "3.6.6"
+  }
+}

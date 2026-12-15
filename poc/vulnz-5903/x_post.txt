@@ -1,0 +1,1 @@
+Argo CD 3.6.6 repo-server RCE (GHSA-32j2-vqvw-hj3m, no CVE): a synced repo's bare tree runs remote.origin.uploadpack on git fetch after kustomize breaks .git/HEAD; fixed in 3.6.7/3.5.13/3.4.19 by safe.bareRepository=explicit.
