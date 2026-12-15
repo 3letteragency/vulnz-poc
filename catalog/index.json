@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-15T15:06:32.335801333Z",
+  "generated_at": "2026-12-15T15:28:52.199437884Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -68,6 +68,23 @@
       "verified_at": "2026-12-15T13:19:16Z",
       "vulnerable": "26.11.18.10: as poc_user (row policy USING id = 1) CREATE TABLE poc.copy_url AS poc.url_src returns HTTP 200 and the copy returns rows 1:alpha,2:TOPSECRET, the second hidden by the policy; the copy kept the URL engine credentials (the data endpoint requires basic auth)",
       "fixed": "26.11.19.9: the same statement returns HTTP 403, Code 497 ACCESS_DENIED 'Cannot copy the credentials in the definition of poc.url_src because a row policy applies to it'; the copy does not exist; after DROP ROW POLICY the same copy succeeds (control)",
+      "visibility": "public"
+    },
+    {
+      "poc_id": "vulnz-734",
+      "signal_id": 734,
+      "signal_uid": "multibranch:grafana/grafana:2026-12-08",
+      "revision": 1,
+      "status": "verified",
+      "path": "poc/vulnz-734",
+      "path_commit": "0bae91304a47ab2ab27d1b5c209412083d60f18a",
+      "verified_commit": "0bae91304a47ab2ab27d1b5c209412083d60f18a",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/0bae91304a47ab2ab27d1b5c209412083d60f18a/poc/vulnz-734",
+      "attestation": null,
+      "verifier": "verify.sh",
+      "verified_at": "2026-12-15T15:15:17Z",
+      "vulnerable": "13.0.14: anonymous POST /api/user/signup/step2 for victim@example.test returns code=redirect-to-select-org, the new account is Editor of the invited org, and the pending invitation disappears; a revoked invitation code is accepted as an e-mail verification code when users.verify_email_enabled=true",
+      "fixed": "13.0.15: the same requests return code=redirect-to-landing-page / 404, the account has no role in the invited org, and the invitation stays pending",
       "visibility": "public"
     },
     {
