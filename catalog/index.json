@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-15T01:02:24.240520579Z",
+  "generated_at": "2026-12-15T13:00:22.145681475Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -17,6 +17,23 @@
       "verified_at": "2026-12-15T00:24:32Z",
       "vulnerable": "fresh seed, 2026.2.2: POST /app/agents/v1/register agentId=1 authToken=attacker-token -\u003e 200; mismatch logged and a new agent (new id, authorized=false, connected=true) is created with a TeamCity-AgentSessionId that long-polls /app/agents/v1/commands/next (curl rc 28); bogus session -\u003e 401; victim agent 1 stays authorized/connected",
       "fixed": "fresh seed, 2026.2.2 + CVE-2026-136858-patch 1.0.1: same request -\u003e 403; logs 'CVE-2026-136858: agent registration filter is installed' and 'CVE-2026-136858: rejected registration for agent ID 1 because the authorization token does not match'; correct token for agent 1 and a nonexistent agent ID still return 200",
+      "visibility": "public"
+    },
+    {
+      "poc_id": "vulnz-2464",
+      "signal_id": 2464,
+      "signal_uid": "multibranch:clickhouse/clickhouse:2026-12-14",
+      "revision": 1,
+      "status": "verified",
+      "path": "poc/vulnz-2464",
+      "path_commit": "539ffc31069d41db2127daa8981ea58d8c8b02e3",
+      "verified_commit": "539ffc31069d41db2127daa8981ea58d8c8b02e3",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/539ffc31069d41db2127daa8981ea58d8c8b02e3/poc/vulnz-2464",
+      "attestation": null,
+      "verifier": "verify.sh",
+      "verified_at": "2026-12-15T12:54:37Z",
+      "vulnerable": "26.9.55.4 (real release binary): http BASIC login of `prefix_user:segment` with the password of `prefix_user` returns HTTP 200 / native session currentUser()='prefix_user:segment', the mock RFC 7617 server receives base64('prefix_user:segment:secret') and reads it as user=prefix_user password=segment:secret; the escalated session reads protected.secrets ('vulnz-canary-7f3a') while prefix_user gets ACCESS_DENIED (497)",
+      "fixed": "26.9.56.21 (real release binary): the same login returns Code 516 AUTHENTICATION_FAILED (HTTP 403) and the auth server request counter stays at 0 for both colon-user logins, i.e. no Basic credential is built; prefix_user login, the user's own sha256_password and wrong-password rejection are unchanged",
       "visibility": "public"
     },
     {
