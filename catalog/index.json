@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-15T15:28:52.199437884Z",
+  "generated_at": "2026-12-15T15:49:08.604192922Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -17,6 +17,23 @@
       "verified_at": "2026-12-15T00:24:32Z",
       "vulnerable": "fresh seed, 2026.2.2: POST /app/agents/v1/register agentId=1 authToken=attacker-token -\u003e 200; mismatch logged and a new agent (new id, authorized=false, connected=true) is created with a TeamCity-AgentSessionId that long-polls /app/agents/v1/commands/next (curl rc 28); bogus session -\u003e 401; victim agent 1 stays authorized/connected",
       "fixed": "fresh seed, 2026.2.2 + CVE-2026-136858-patch 1.0.1: same request -\u003e 403; logs 'CVE-2026-136858: agent registration filter is installed' and 'CVE-2026-136858: rejected registration for agent ID 1 because the authorization token does not match'; correct token for agent 1 and a nonexistent agent ID still return 200",
+      "visibility": "public"
+    },
+    {
+      "poc_id": "vulnz-1186",
+      "signal_id": 1186,
+      "signal_uid": "multibranch:weaviate/weaviate:2026-12-08",
+      "revision": 2,
+      "status": "verified",
+      "path": "poc/vulnz-1186",
+      "path_commit": "9259dd00de00ad53369edba8fa6168bcdca934ef",
+      "verified_commit": "9259dd00de00ad53369edba8fa6168bcdca934ef",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/9259dd00de00ad53369edba8fa6168bcdca934ef/poc/vulnz-1186",
+      "attestation": null,
+      "verifier": "verify.sh",
+      "verified_at": "2026-12-15T15:46:00Z",
+      "vulnerable": "1.41.1: viewer with read_data on MCPFilterMovie only is denied a direct Author read, but a hybrid filter hasAuthor -\u003e MCPFilterAuthor.name == \"Frank Herbert\" returns Dune; a different authored value returns no rows",
+      "fixed": "1.41.2: the same cross-reference filter and its miss both return isError=true, forbidden read_data on MCPFilterAuthor; root and plain-property filters still succeed",
       "visibility": "public"
     },
     {
