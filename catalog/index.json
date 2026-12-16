@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-16T13:21:37.907587743Z",
+  "generated_at": "2026-12-16T14:27:46.283302192Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -187,6 +187,23 @@
       "verified_at": "2026-12-15T17:26:30Z",
       "vulnerable": "3.6.6 builtin config lacks safe.bareRepository: after the kustomize write breaks .git/HEAD, git fetch uses the work tree as a bare repo and executes remote.origin.uploadpack (sentinel created; fetch rc 128, 'couldn't find remote ref HEAD').",
       "fixed": "3.6.7 builtin config sets safe.bareRepository=explicit: git fetch refuses the implicit bare repo (rc 128, 'fatal: cannot use bare repository ... (safe.bareRepository is \\'explicit\\')') and no sentinel is created; benign syncs still exit 0.",
+      "visibility": "public"
+    },
+    {
+      "poc_id": "vulnz-6548",
+      "signal_id": 6548,
+      "signal_uid": "cve:CVE-2026-152871",
+      "revision": 1,
+      "status": "verified",
+      "path": "poc/vulnz-6548",
+      "path_commit": "5d6ad51f03e97565773af7f4bfc06a58487b1b37",
+      "verified_commit": "5d6ad51f03e97565773af7f4bfc06a58487b1b37",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/5d6ad51f03e97565773af7f4bfc06a58487b1b37/poc/vulnz-6548",
+      "attestation": null,
+      "verifier": "verify.sh",
+      "verified_at": "2026-12-16T14:20:36Z",
+      "vulnerable": "1.16.0: wrapped metadata -\u003e validate_metadata_sign() True; IdPMetadataParser takes the forged root (attacker SSO URL + attacker certificate); a Response signed with the attacker key authenticates admin@victim.example with Role=admin in strict mode",
+      "fixed": "1.16.0 + reference patch: wrapped metadata -\u003e validate_metadata_sign() False ('Reference ... does not point to an element that contains the signature'); forged root not imported; attacker Response rejected; genuine and aggregate metadata still validate",
       "visibility": "public"
     },
     {
