@@ -1,0 +1,138 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-7981",
+  "name": "PgBouncer LDAP HBA authentication bypass for replication connections",
+  "signal_id": 7981,
+  "signal_uid": "cve:CVE-2026-145679",
+  "signal_url": "https://vulnz.watch/v/7981",
+  "signal_kind": "CVE",
+  "signal_primary_cve": "CVE-2026-145679",
+  "origin_signal_id": 7981,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "kev",
+    "reason": "headline CRITICAL unauthenticated auth_bypass (CVSS 9.8) in a widely deployed PostgreSQL pooler, reproducible from public open-source releases"
+  },
+  "revision": 1,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": "CVE-2026-145679",
+  "cves": [
+    "CVE-2026-145679"
+  ],
+  "product": {
+    "vendor": "PgBouncer (ISC project)",
+    "name": "PgBouncer connection pooler, auth_type = hba with an ldap HBA rule",
+    "vulnerable": [
+      "1.25.0",
+      "1.25.1",
+      "1.25.2",
+      "1.26.0",
+      "1.26.1"
+    ],
+    "fixed": [
+      "1.26.2"
+    ]
+  },
+  "bug_class": "authentication-bypass",
+  "impact": {
+    "type": "unauthenticated login as any user that has no auth_file entry; a physical replication login yields a backend walsender session as that user (e.g. backend superuser postgres)",
+    "auth": "none",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "1.26.1 (f03e9bf): startup user=postgres database=postgres replication=yes with no password is answered with AuthenticationOk, the pooler opens a backend replication connection and IDENTIFY_SYSTEM returns a systemid row (system identifier + timeline 1); postgres is a backend superuser with no auth_file entry",
+    "fixed": "1.26.2 (b346c7d): the same startup is refused with FATAL: \"trust\" authentication failed after the pooler logs \"no such user: postgres\"; 1.26.1 with only the upstream fix patch applied (adefecd) behaves identically",
+    "sanitizer": null,
+    "checked_at": "2026-12-16T15:26:00Z",
+    "verifier": "verify.sh",
+    "attestation": "Developer-run attestation: ./verify.sh on a clean copy of the package exited 0 with all 12 checks passing and evidence_digest sha256:d4993a8abccc4be864f8c9f447400fb524968c17c25a709981acad5145db0e31; four independent clean-copy runs produced the same digest (result.json sha256 88ad8b515b0226d7fbb9163db0973f87b37b1844106a9d48e3ecd68d7f4d44e8). This is not an independent verifier attestation; the verifier must reproduce the run.",
+    "result_sha256": "88ad8b515b0226d7fbb9163db0973f87b37b1844106a9d48e3ecd68d7f4d44e8",
+    "evidence_digest": "sha256:d4993a8abccc4be864f8c9f447400fb524968c17c25a709981acad5145db0e31",
+    "independent_runs": [
+      {
+        "by": "developer",
+        "kind": "clean-copy verify.sh run in /tmp/opencode/vulnz-7981-final",
+        "at": "2026-12-16T15:16:00Z",
+        "result": "exit 0, 12/12 checks pass, evidence_digest sha256:d4993a8abccc4be864f8c9f447400fb524968c17c25a709981acad5145db0e31"
+      },
+      {
+        "by": "developer",
+        "kind": "clean-copy verify.sh run in /tmp/opencode/vulnz-7981-test2",
+        "at": "2026-12-16T15:12:00Z",
+        "result": "exit 0, 12/12 checks pass, identical evidence_digest"
+      }
+    ],
+    "verifier_note": "verify.sh builds three PgBouncer trees (1.26.1, 1.26.1+fix, 1.26.2) and fails unless the replication bypass is accepted on 1.26.1, refused on both fixed builds, and the LDAP/logical-replication control cases still behave."
+  },
+  "artifact": {
+    "path": "poc/vulnz-7981",
+    "build": "docker compose build",
+    "run": "./verify.sh",
+    "source_commit": "f03e9bf263d7ccd5d1d152a61811bf3258dd6b87",
+    "image": "vulnz-7981-pgb-vuln (built locally from tag pgbouncer_1_26_1)",
+    "image_digest": null,
+    "fixed_image": "vulnz-7981-pgb-fixed (built locally from tag pgbouncer_1_26_2 = b346c7d623d50fd0e681ef4b9fded0da249a2d78)",
+    "fixed_image_digest": null,
+    "patched_image": "vulnz-7981-pgb-patched (tag pgbouncer_1_26_1 + adefecdfea78f39f3bcd8dd5a944e69b95a9df62)",
+    "base_images": [
+      "ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18",
+      "postgres:16.4-bookworm@sha256:e62fbf9d3e2b49816a32c400ed2dba83e3b361e6833e624024309c35d334b412",
+      "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+      "python:3.12.11-alpine3.22@sha256:efcdfa6a6b2fd2afb9c7dfa9a5b288a6f68338b5cfdebe6b637d986067d85757"
+    ],
+    "result": "result.json"
+  },
+  "provenance": {
+    "source": "https://www.cve.org/CVERecord?id=CVE-2026-145679",
+    "fix_commit": "adefecdfea78f39f3bcd8dd5a944e69b95a9df62",
+    "upstream_license": "ISC",
+    "retrieved_at": "2026-12-16T15:26:00Z",
+    "advisory": "https://www.pgbouncer.org/changelog.html#pgbouncer-126x (1.26.2, 2026-12-15)",
+    "sources": [
+      "https://github.com/pgbouncer/pgbouncer/releases/tag/pgbouncer_1_26_2",
+      "https://github.com/pgbouncer/pgbouncer/commit/adefecdfea78f39f3bcd8dd5a944e69b95a9df62",
+      "https://github.com/pgbouncer/pgbouncer/commit/1916fd9dd35e61bafb440d53811ed71fe00ff0f5"
+    ]
+  },
+  "safety": {
+    "network": "target-only",
+    "privileged": false,
+    "host_mounts": false,
+    "resource_limits": "pids_limit 256 per service, pgbouncer/pg/ldap capped by compose defaults; no published ports",
+    "hardening": "internal compose network (no egress), cap_drop ALL, no-new-privileges, read_only root fs for the client, non-root users for every service",
+    "notes": "OpenLDAP (unprivileged port 1389 and user), PostgreSQL 16.4 with trust on an internal network because PgBouncer is the authentication boundary, and three locally built PgBouncer trees. No host mounts, no privileged mode, no host network, no real secrets: the LDAP password 'secret' is a fixed test fixture."
+  },
+  "public_alternatives": [
+    {
+      "url": "https://www.pgbouncer.org/changelog.html#pgbouncer-126x",
+      "source": "upstream changelog",
+      "license": "ISC",
+      "checked_at": "2026-12-16",
+      "verdict": "advisory text only",
+      "notes": "Release notes describe the wrong-rule check for replication connections; no reproducer, configuration or trigger is published."
+    },
+    {
+      "url": "https://github.com/pgbouncer/pgbouncer/commit/adefecdfea78f39f3bcd8dd5a944e69b95a9df62",
+      "source": "github",
+      "commit": "adefecdfea78f39f3bcd8dd5a944e69b95a9df62",
+      "license": "ISC",
+      "checked_at": "2026-12-16",
+      "verdict": "upstream fix, not an exploit",
+      "notes": "One-line fix (REPLICATION_NONE -> client->replication) with no accompanying regression test; this PoC derives the trigger from the code path."
+    },
+    {
+      "url": "https://github.com/pgbouncer/pgbouncer/commit/1916fd9dd35e61bafb440d53811ed71fe00ff0f5",
+      "source": "github",
+      "commit": "1916fd9dd35e61bafb440d53811ed71fe00ff0f5",
+      "license": "ISC",
+      "checked_at": "2026-12-16",
+      "verdict": "same fix on master",
+      "notes": "Identical change cherry-picked onto master; no public PoC found at review time."
+    }
+  ],
+  "brand": "vulnz.watch",
+  "x_post": "CVE-2026-145679: PgBouncer 1.26.1 with an ldap HBA rule accepts passwordless physical replication logins as any user absent from auth_file, e.g. superuser postgres. Fixed in 1.26.2. Docker PoC: 1.26.1 vs 1.26.2, LDAP + Postgres."
+}

@@ -1,0 +1,75 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-7981",
+  "signal_id": 7981,
+  "signal_uid": "cve:CVE-2026-145679",
+  "tier": "LIVE_CVE_HEADLINE_UNAUTH",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 1,
+  "agent": "poc-agent-1",
+  "lease_until": "2026-12-16T19:19:01Z",
+  "updated_at": "2026-12-16T15:22:45Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-16T14:48:50Z",
+      "result": "ok",
+      "notes": "claimed"
+    },
+    {
+      "step": "source",
+      "at": "2026-12-16T14:56:00Z",
+      "result": "ok",
+      "notes": "pinned pgbouncer_1_26_1 (vulnerable) and pgbouncer_1_26_2 (fixed); fix commit adefecd/1916fd9 touches src/client.c only"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-16T15:03:00Z",
+      "result": "ok",
+      "notes": "meson builds (-Dldap=enabled) of 1.26.1, 1.26.2 and 1.26.1+fix; OpenLDAP and PostgreSQL 16.4 backend images"
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-16T15:04:00Z",
+      "result": "ok",
+      "notes": "1.26.1: digest-mismatch rule accepted, AuthenticationOk + IDENTIFY_SYSTEM systemid row as postgres (no auth_file entry)"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-16T15:04:30Z",
+      "result": "ok",
+      "notes": "1.26.2 and 1.26.1+fix: FATAL: \"trust\" authentication failed, log shows 'no such user: postgres'"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T15:16:00Z",
+      "result": "ok",
+      "notes": "README.md, analysis.md, Dockerfile, docker-compose.yml, client/pg/ldap subdirs, fix patch, expected/ logs, poc.json, x_post.txt"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T15:21:00Z",
+      "result": "ok",
+      "notes": "./verify.sh on clean copies (also from a path containing a dot): exit 0, 12/12 checks, evidence_digest sha256:d4993a8abccc4be864f8c9f447400fb524968c17c25a709981acad5145db0e31 (identical across runs)"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T15:19:01Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T15:19:24Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=f1c41a035bf0 evidence_digest=d4993a8abccc4be864f8c9f447400fb524968c17c25a709981acad5145db0e31 (shipped result.json preserved)"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-16T15:22:45Z",
+      "result": "ok",
+      "notes": "review approved; ready for publisher"
+    }
+  ]
+}

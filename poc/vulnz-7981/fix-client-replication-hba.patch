@@ -1,0 +1,35 @@
+From adefecdfea78f39f3bcd8dd5a944e69b95a9df62 Mon Sep 17 00:00:00 2001
+From: Peter Eisentraut <peter@eisentraut.org>
+Date: Fri, 13 Nov 2026 14:40:31 +0100
+Subject: [PATCH] Fix possible authentication bypass (fixes CVE-2026-145679)
+
+With auth_type = hba and certain pg_hba.conf configurations that
+include "ldap" entries for non-replication connections, an
+unauthenticated client could log in to PgBouncer as any user that has
+no entry in auth_file.
+
+The problem was that check_if_need_ldap_authentication() did not call
+hba_eval() with the correct ReplicationType, so it checked the wrong
+hba rule.  Correcting that fixes this hole.
+
+Reported by Anthropic OSS program (@oss-scanner).
+---
+ src/client.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/client.c b/src/client.c
+index 9326c44..92ffd9b 100644
+--- a/src/client.c
++++ b/src/client.c
+@@ -521,7 +521,7 @@ static bool check_if_need_ldap_authentication(PgSocket *client, const char *dbna
+ {
+ 	if (cf_auth_type == AUTH_TYPE_HBA) {
+ 		struct HBARule *rule = hba_eval(parsed_hba, &client->remote_addr, !!client->sbuf.tls,
+-						REPLICATION_NONE, dbname, username);
++						client->replication, dbname, username);
+ 		if (rule != NULL && rule->rule_method == AUTH_TYPE_LDAP)
+ 			return true;
+ 	}
+-- 
+2.43.0
+
