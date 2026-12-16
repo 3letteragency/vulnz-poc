@@ -1,0 +1,12 @@
+# Only the PgBouncer build inputs are needed in the root build context.
+expected
+*.md
+job.json
+poc.json
+result.json
+x_post.txt
+verify.sh
+docker-compose.yml
+.dockerignore
+pg
+client

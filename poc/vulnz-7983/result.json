@@ -1,0 +1,551 @@
+{
+  "attack": {
+    "credentials": "password = \"md5\" (the 3-byte sentinel stored for a SQL NULL auth_query result)",
+    "query": "SELECT current_user, session_user",
+    "startup": "user=<passwordless or expired role> database=postgres"
+  },
+  "checks": [
+    {
+      "detail": "outcome=query_ok auth_request=md5 auth_ok=True error=None rows=[['nopwuser', 'nopwuser']]",
+      "name": "vulnerable 1.26.1 (md5): passwordless role logs in with the literal password \"md5\"",
+      "status": "pass"
+    },
+    {
+      "detail": "outcome=query_ok auth_request=md5 auth_ok=True error=None rows=[['expireduser', 'expireduser']]",
+      "name": "vulnerable 1.26.1 (md5): expired role logs in with the literal password \"md5\"",
+      "status": "pass"
+    },
+    {
+      "detail": "outcome=auth_failed auth_request=md5 auth_ok=False error=FATAL: password authentication failed rows=[]",
+      "name": "vulnerable 1.26.1 (md5): the same users are rejected for any other password",
+      "status": "pass"
+    },
+    {
+      "detail": "patched_passwordless_md5_sentinel -> outcome=auth_failed auth_request=md5 auth_ok=False error=FATAL: password authentication failed rows=[]; patched_expired_md5_sentinel -> outcome=auth_failed auth_request=md5 auth_ok=False error=FATAL: password authentication failed rows=[]",
+      "name": "1.26.1 + upstream fix only (md5): passwordless and expired roles are rejected",
+      "status": "pass"
+    },
+    {
+      "detail": "outcome=auth_failed auth_request=md5 auth_ok=False error=FATAL: password authentication failed rows=[]",
+      "name": "fixed 1.26.2 (md5): passwordless role is rejected with an auth failure",
+      "status": "pass"
+    },
+    {
+      "detail": "outcome=auth_failed auth_request=md5 auth_ok=False error=FATAL: password authentication failed rows=[]",
+      "name": "fixed 1.26.2 (md5): expired role is rejected with an auth failure",
+      "status": "pass"
+    },
+    {
+      "detail": "outcome=query_ok auth_request=cleartext auth_ok=True error=None rows=[['nopwuser', 'nopwuser']]",
+      "name": "vulnerable 1.26.1 (plain auth): passwordless role logs in with the literal password \"md5\"",
+      "status": "pass"
+    },
+    {
+      "detail": "outcome=query_ok auth_request=cleartext auth_ok=True error=None rows=[['expireduser', 'expireduser']]",
+      "name": "vulnerable 1.26.1 (plain auth): expired role logs in with the literal password \"md5\"",
+      "status": "pass"
+    },
+    {
+      "detail": "outcome=auth_failed auth_request=cleartext auth_ok=False error=FATAL: password authentication failed rows=[]",
+      "name": "vulnerable 1.26.1 (plain auth): any other password is rejected",
+      "status": "pass"
+    },
+    {
+      "detail": "fixed_plain_passwordless_md5_sentinel -> outcome=auth_failed auth_request=cleartext auth_ok=False error=FATAL: password authentication failed rows=[]; fixed_plain_expired_md5_sentinel -> outcome=auth_failed auth_request=cleartext auth_ok=False error=FATAL: password authentication failed rows=[]",
+      "name": "fixed 1.26.2 (plain auth): passwordless and expired roles are rejected",
+      "status": "pass"
+    },
+    {
+      "detail": "vuln_control_valid_login -> outcome=query_ok auth_request=md5 auth_ok=True error=None rows=[['alice', 'alice']]; patched_control_valid_login -> outcome=query_ok auth_request=md5 auth_ok=True error=None rows=[['alice', 'alice']]; fixed_control_valid_login -> outcome=query_ok auth_request=md5 auth_ok=True error=None rows=[['alice', 'alice']]",
+      "name": "control: a real md5 password still authenticates on all md5 builds",
+      "status": "pass"
+    },
+    {
+      "detail": "vuln_control_wrong_password -> outcome=auth_failed auth_request=md5 auth_ok=False error=FATAL: password authentication failed rows=[]; fixed_control_wrong_password -> outcome=auth_failed auth_request=md5 auth_ok=False error=FATAL: password authentication failed rows=[]",
+      "name": "control: a wrong password for the real account is rejected",
+      "status": "pass"
+    },
+    {
+      "detail": "vuln_expired_real_password -> outcome=auth_failed auth_request=md5 auth_ok=False error=FATAL: password authentication failed rows=[]; patched_expired_real_password -> outcome=auth_failed auth_request=md5 auth_ok=False error=FATAL: password authentication failed rows=[]; fixed_expired_real_password -> outcome=auth_failed auth_request=md5 auth_ok=False error=FATAL: password authentication failed rows=[]",
+      "name": "control: the expired role's own (correct) password is not accepted anywhere",
+      "status": "pass"
+    },
+    {
+      "detail": "vuln_plain_control_valid_login -> outcome=query_ok auth_request=cleartext auth_ok=True error=None rows=[['alice', 'alice']]; fixed_plain_control_valid_login -> outcome=query_ok auth_request=cleartext auth_ok=True error=None rows=[['alice', 'alice']]",
+      "name": "control: a real password still authenticates over cleartext auth",
+      "status": "pass"
+    },
+    {
+      "detail": "backend connections=nopwuser, expireduser",
+      "name": "vulnerable log: both NULL-password users get a backend connection",
+      "status": "pass"
+    },
+    {
+      "detail": "refusals=nopwuser, expireduser backend connections=none",
+      "name": "fixed log: the same logins are refused and never reach the backend",
+      "status": "pass"
+    },
+    {
+      "detail": "refusals=nopwuser, expireduser backend connections=none",
+      "name": "patched log: the single fix is effective on the otherwise vulnerable tree",
+      "status": "pass"
+    },
+    {
+      "detail": "vuln_plain backend connection=True, fixed_plain refused=True, fixed_plain backend connection=False",
+      "name": "cleartext logs agree with the md5 builds",
+      "status": "pass"
+    }
+  ],
+  "config": {
+    "auth_file": "auth_user pswcheck only; the target roles have no auth_file entry",
+    "auth_query": "default (1.26.1): SELECT rolname, CASE WHEN rolvaliduntil < now() THEN NULL ELSE rolpassword END FROM pg_authid WHERE rolname=$1 AND rolcanlogin",
+    "auth_type": "md5 (primary), plain (cleartext variant)",
+    "backend": "PostgreSQL 16.4, trust (pooler is the authentication boundary)"
+  },
+  "cve": "CVE-2026-145678",
+  "evidence_digest": "sha256:579b159f0ce405c710f043ab9dcc28eaa24a6ec2e63e7209b6b06da44d957c3b",
+  "fixed": {
+    "expired": {
+      "auth_ok": false,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5"
+      ],
+      "case": "fixed_expired_md5_sentinel",
+      "db": "postgres",
+      "error": "FATAL: password authentication failed",
+      "error_fields": {
+        "C": "08P01",
+        "M": "password authentication failed",
+        "S": "FATAL"
+      },
+      "outcome": "auth_failed",
+      "password": "md5",
+      "query": "SELECT current_user, session_user",
+      "rows": [],
+      "target": "pgb-fixed:6432",
+      "user": "expireduser"
+    },
+    "passwordless": {
+      "auth_ok": false,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5"
+      ],
+      "case": "fixed_passwordless_md5_sentinel",
+      "db": "postgres",
+      "error": "FATAL: password authentication failed",
+      "error_fields": {
+        "C": "08P01",
+        "M": "password authentication failed",
+        "S": "FATAL"
+      },
+      "outcome": "auth_failed",
+      "password": "md5",
+      "query": "SELECT current_user, session_user",
+      "rows": [],
+      "target": "pgb-fixed:6432",
+      "user": "nopwuser"
+    }
+  },
+  "matrix_rc": 0,
+  "observations": {
+    "fixed_control_valid_login": {
+      "auth_ok": true,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5",
+        "ok"
+      ],
+      "error": null,
+      "outcome": "query_ok",
+      "row": [
+        "alice",
+        "alice"
+      ]
+    },
+    "fixed_control_wrong_password": {
+      "auth_ok": false,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5"
+      ],
+      "error": "FATAL: password authentication failed",
+      "outcome": "auth_failed",
+      "row": []
+    },
+    "fixed_expired_md5_sentinel": {
+      "auth_ok": false,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5"
+      ],
+      "error": "FATAL: password authentication failed",
+      "outcome": "auth_failed",
+      "row": []
+    },
+    "fixed_expired_real_password": {
+      "auth_ok": false,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5"
+      ],
+      "error": "FATAL: password authentication failed",
+      "outcome": "auth_failed",
+      "row": []
+    },
+    "fixed_passwordless_md5_sentinel": {
+      "auth_ok": false,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5"
+      ],
+      "error": "FATAL: password authentication failed",
+      "outcome": "auth_failed",
+      "row": []
+    },
+    "fixed_passwordless_other_password": {
+      "auth_ok": false,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5"
+      ],
+      "error": "FATAL: password authentication failed",
+      "outcome": "auth_failed",
+      "row": []
+    },
+    "fixed_plain_control_valid_login": {
+      "auth_ok": true,
+      "auth_request": "cleartext",
+      "auth_requests": [
+        "cleartext",
+        "ok"
+      ],
+      "error": null,
+      "outcome": "query_ok",
+      "row": [
+        "alice",
+        "alice"
+      ]
+    },
+    "fixed_plain_expired_md5_sentinel": {
+      "auth_ok": false,
+      "auth_request": "cleartext",
+      "auth_requests": [
+        "cleartext"
+      ],
+      "error": "FATAL: password authentication failed",
+      "outcome": "auth_failed",
+      "row": []
+    },
+    "fixed_plain_passwordless_md5_sentinel": {
+      "auth_ok": false,
+      "auth_request": "cleartext",
+      "auth_requests": [
+        "cleartext"
+      ],
+      "error": "FATAL: password authentication failed",
+      "outcome": "auth_failed",
+      "row": []
+    },
+    "fixed_plain_passwordless_other_password": {
+      "auth_ok": false,
+      "auth_request": "cleartext",
+      "auth_requests": [
+        "cleartext"
+      ],
+      "error": "FATAL: password authentication failed",
+      "outcome": "auth_failed",
+      "row": []
+    },
+    "patched_control_valid_login": {
+      "auth_ok": true,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5",
+        "ok"
+      ],
+      "error": null,
+      "outcome": "query_ok",
+      "row": [
+        "alice",
+        "alice"
+      ]
+    },
+    "patched_control_wrong_password": {
+      "auth_ok": false,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5"
+      ],
+      "error": "FATAL: password authentication failed",
+      "outcome": "auth_failed",
+      "row": []
+    },
+    "patched_expired_md5_sentinel": {
+      "auth_ok": false,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5"
+      ],
+      "error": "FATAL: password authentication failed",
+      "outcome": "auth_failed",
+      "row": []
+    },
+    "patched_expired_real_password": {
+      "auth_ok": false,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5"
+      ],
+      "error": "FATAL: password authentication failed",
+      "outcome": "auth_failed",
+      "row": []
+    },
+    "patched_passwordless_md5_sentinel": {
+      "auth_ok": false,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5"
+      ],
+      "error": "FATAL: password authentication failed",
+      "outcome": "auth_failed",
+      "row": []
+    },
+    "patched_passwordless_other_password": {
+      "auth_ok": false,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5"
+      ],
+      "error": "FATAL: password authentication failed",
+      "outcome": "auth_failed",
+      "row": []
+    },
+    "vuln_control_valid_login": {
+      "auth_ok": true,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5",
+        "ok"
+      ],
+      "error": null,
+      "outcome": "query_ok",
+      "row": [
+        "alice",
+        "alice"
+      ]
+    },
+    "vuln_control_wrong_password": {
+      "auth_ok": false,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5"
+      ],
+      "error": "FATAL: password authentication failed",
+      "outcome": "auth_failed",
+      "row": []
+    },
+    "vuln_expired_md5_sentinel": {
+      "auth_ok": true,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5",
+        "ok"
+      ],
+      "error": null,
+      "outcome": "query_ok",
+      "row": [
+        "expireduser",
+        "expireduser"
+      ]
+    },
+    "vuln_expired_real_password": {
+      "auth_ok": false,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5"
+      ],
+      "error": "FATAL: password authentication failed",
+      "outcome": "auth_failed",
+      "row": []
+    },
+    "vuln_passwordless_md5_sentinel": {
+      "auth_ok": true,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5",
+        "ok"
+      ],
+      "error": null,
+      "outcome": "query_ok",
+      "row": [
+        "nopwuser",
+        "nopwuser"
+      ]
+    },
+    "vuln_passwordless_other_password": {
+      "auth_ok": false,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5"
+      ],
+      "error": "FATAL: password authentication failed",
+      "outcome": "auth_failed",
+      "row": []
+    },
+    "vuln_plain_control_valid_login": {
+      "auth_ok": true,
+      "auth_request": "cleartext",
+      "auth_requests": [
+        "cleartext",
+        "ok"
+      ],
+      "error": null,
+      "outcome": "query_ok",
+      "row": [
+        "alice",
+        "alice"
+      ]
+    },
+    "vuln_plain_expired_md5_sentinel": {
+      "auth_ok": true,
+      "auth_request": "cleartext",
+      "auth_requests": [
+        "cleartext",
+        "ok"
+      ],
+      "error": null,
+      "outcome": "query_ok",
+      "row": [
+        "expireduser",
+        "expireduser"
+      ]
+    },
+    "vuln_plain_passwordless_md5_sentinel": {
+      "auth_ok": true,
+      "auth_request": "cleartext",
+      "auth_requests": [
+        "cleartext",
+        "ok"
+      ],
+      "error": null,
+      "outcome": "query_ok",
+      "row": [
+        "nopwuser",
+        "nopwuser"
+      ]
+    },
+    "vuln_plain_passwordless_other_password": {
+      "auth_ok": false,
+      "auth_request": "cleartext",
+      "auth_requests": [
+        "cleartext"
+      ],
+      "error": "FATAL: password authentication failed",
+      "outcome": "auth_failed",
+      "row": []
+    }
+  },
+  "pass": true,
+  "patched": {
+    "expired": {
+      "auth_ok": false,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5"
+      ],
+      "case": "patched_expired_md5_sentinel",
+      "db": "postgres",
+      "error": "FATAL: password authentication failed",
+      "error_fields": {
+        "C": "08P01",
+        "M": "password authentication failed",
+        "S": "FATAL"
+      },
+      "outcome": "auth_failed",
+      "password": "md5",
+      "query": "SELECT current_user, session_user",
+      "rows": [],
+      "target": "pgb-patched:6432",
+      "user": "expireduser"
+    },
+    "passwordless": {
+      "auth_ok": false,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5"
+      ],
+      "case": "patched_passwordless_md5_sentinel",
+      "db": "postgres",
+      "error": "FATAL: password authentication failed",
+      "error_fields": {
+        "C": "08P01",
+        "M": "password authentication failed",
+        "S": "FATAL"
+      },
+      "outcome": "auth_failed",
+      "password": "md5",
+      "query": "SELECT current_user, session_user",
+      "rows": [],
+      "target": "pgb-patched:6432",
+      "user": "nopwuser"
+    }
+  },
+  "poc_id": "vulnz-7983",
+  "product": {
+    "fixed": "1.26.2 (tag pgbouncer_1_26_2, commit b346c7d623d50fd0e681ef4b9fded0da249a2d78)",
+    "name": "PgBouncer",
+    "patched": "1.26.1 + d297aaa800d6a91d5017b9ecd9c0178ec4b89f21 (fix only)",
+    "vulnerable": "1.26.1 (tag pgbouncer_1_26_1, commit f03e9bf263d7ccd5d1d152a61811bf3258dd6b87)"
+  },
+  "signal_id": 7983,
+  "signal_uid": "cve:CVE-2026-145678",
+  "verifier": "verify.sh",
+  "vulnerable": {
+    "expired": {
+      "auth_ok": true,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5",
+        "ok"
+      ],
+      "case": "vuln_expired_md5_sentinel",
+      "db": "postgres",
+      "error": null,
+      "outcome": "query_ok",
+      "password": "md5",
+      "query": "SELECT current_user, session_user",
+      "rows": [
+        [
+          "expireduser",
+          "expireduser"
+        ]
+      ],
+      "target": "pgb-vuln:6432",
+      "user": "expireduser"
+    },
+    "passwordless": {
+      "auth_ok": true,
+      "auth_request": "md5",
+      "auth_requests": [
+        "md5",
+        "ok"
+      ],
+      "case": "vuln_passwordless_md5_sentinel",
+      "db": "postgres",
+      "error": null,
+      "outcome": "query_ok",
+      "password": "md5",
+      "query": "SELECT current_user, session_user",
+      "rows": [
+        [
+          "nopwuser",
+          "nopwuser"
+        ]
+      ],
+      "target": "pgb-vuln:6432",
+      "user": "nopwuser"
+    }
+  }
+}

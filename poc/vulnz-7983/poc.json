@@ -1,0 +1,135 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-7983",
+  "name": "PgBouncer accepts the literal password \"md5\" when auth_query returns NULL",
+  "signal_id": 7983,
+  "signal_uid": "cve:CVE-2026-145678",
+  "signal_url": "https://vulnz.watch/v/7983",
+  "signal_kind": "CVE",
+  "signal_primary_cve": "CVE-2026-145678",
+  "origin_signal_id": 7983,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "high_crit_backfill",
+    "reason": "operator UI manual override; CRITICAL (CVSS 9.1) unauthenticated auth bypass in a widely deployed PostgreSQL pooler, reproducible from public open-source releases"
+  },
+  "revision": 1,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": "CVE-2026-145678",
+  "cves": [
+    "CVE-2026-145678"
+  ],
+  "product": {
+    "vendor": "PgBouncer (ISC project)",
+    "name": "PgBouncer connection pooler using auth_user/auth_query (default auth_query, md5 or plain client auth)",
+    "vulnerable": [
+      "1.6.0 through 1.26.1 (advisory range)",
+      "1.26.1 (tested, f03e9bf)"
+    ],
+    "fixed": [
+      "1.26.2 (b346c7d)"
+    ]
+  },
+  "bug_class": "authentication-bypass",
+  "impact": {
+    "type": "unauthenticated login as any role whose auth_query password is NULL (role created without a password, or an expired role), using the literal password \"md5\"; the attacker gets a backend session as that role",
+    "auth": "none",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "1.26.1 (f03e9bf): auth_query returns SQL NULL for nopwuser (no password) and expireduser (VALID UNTIL '1999-01-01'); the pooler stores the 3-byte sentinel \"md5\" as a plaintext password, answers AuthenticationOk, opens a backend connection as the role and SELECT current_user returns nopwuser / expireduser. Same result with auth_type=plain over cleartext auth. Any other password is rejected.",
+    "fixed": "1.26.2 (b346c7d): both logins are refused with FATAL: password authentication failed and the pooler log shows the refusal with no backend connection; the same is true for 1.26.1 with only the upstream fix d297aaa applied",
+    "sanitizer": null,
+    "checked_at": "2026-12-16T19:56:00Z",
+    "verifier": "verify.sh",
+    "attestation": "Developer-run attestation: ./verify.sh exited 0 with 18/18 checks passing and evidence_digest sha256:579b159f0ce405c710f043ab9dcc28eaa24a6ec2e63e7209b6b06da44d957c3b; three runs (in place plus two clean copies in different directories) produced a byte-identical result.json. This is not an independent verifier attestation; the verifier must reproduce the run.",
+    "result_sha256": "9eae384cc71074f95cef4384d85dfdb6955ea9fdf7c3ba8a1beae3b9294c312c",
+    "evidence_digest": "sha256:579b159f0ce405c710f043ab9dcc28eaa24a6ec2e63e7209b6b06da44d957c3b",
+    "independent_runs": [
+      {
+        "by": "developer",
+        "kind": "clean-copy verify.sh run in /tmp/opencode/vr1",
+        "at": "2026-12-16T19:57:00Z",
+        "result": "exit 0, 18/18 checks pass, evidence_digest sha256:579b159f0ce405c710f043ab9dcc28eaa24a6ec2e63e7209b6b06da44d957c3b"
+      },
+      {
+        "by": "developer",
+        "kind": "clean-copy verify.sh run in /tmp/opencode/vr2",
+        "at": "2026-12-16T19:58:00Z",
+        "result": "exit 0, 18/18 checks pass, byte-identical result.json"
+      }
+    ],
+    "verifier_note": "verify.sh builds three PgBouncer trees (1.26.1, 1.26.1+fix, 1.26.2) from the pinned tags plus a plain-auth variant of the first and last, and fails unless the NULL-password roles are admitted only on the vulnerable builds, with matching pooler-log evidence and unchanged behaviour for real md5 passwords."
+  },
+  "artifact": {
+    "path": "poc/vulnz-7983",
+    "build": "docker compose build",
+    "run": "./verify.sh",
+    "source_commit": "f03e9bf263d7ccd5d1d152a61811bf3258dd6b87",
+    "image": "vulnz-7983-pgb-vuln / vulnz-7983-pgb-vuln-plain (tag pgbouncer_1_26_1)",
+    "image_digest": null,
+    "fixed_image": "vulnz-7983-pgb-fixed / vulnz-7983-pgb-fixed-plain (tag pgbouncer_1_26_2 = b346c7d623d50fd0e681ef4b9fded0da249a2d78)",
+    "fixed_image_digest": null,
+    "patched_image": "vulnz-7983-pgb-patched (tag pgbouncer_1_26_1 + d297aaa800d6a91d5017b9ecd9c0178ec4b89f21)",
+    "base_images": [
+      "ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18",
+      "postgres:16.4-bookworm@sha256:e62fbf9d3e2b49816a32c400ed2dba83e3b361e6833e624024309c35d334b412",
+      "python:3.12.11-alpine3.22@sha256:efcdfa6a6b2fd2afb9c7dfa9a5b288a6f68338b5cfdebe6b637d986067d85757"
+    ],
+    "result": "result.json"
+  },
+  "provenance": {
+    "source": "https://www.cve.org/CVERecord?id=CVE-2026-145678",
+    "fix_commit": "d297aaa800d6a91d5017b9ecd9c0178ec4b89f21",
+    "upstream_license": "ISC",
+    "retrieved_at": "2026-12-16T19:56:00Z",
+    "advisory": "https://www.pgbouncer.org/changelog.html#pgbouncer-126x (1.26.2, 2026-12-15)",
+    "sources": [
+      "https://github.com/pgbouncer/pgbouncer/releases/tag/pgbouncer_1_26_2",
+      "https://github.com/pgbouncer/pgbouncer/commit/d297aaa800d6a91d5017b9ecd9c0178ec4b89f21",
+      "https://github.com/pgbouncer/pgbouncer/commit/bf40512ecb279e5aebdd5dfa080b9157e13d40a4",
+      "https://github.com/pgbouncer/pgbouncer/blob/pgbouncer_1_26_2/test/test_auth.py"
+    ]
+  },
+  "safety": {
+    "network": "target-only",
+    "privileged": false,
+    "host_mounts": false,
+    "resource_limits": "pids_limit 256 per service; no published ports",
+    "hardening": "internal compose network (no egress), cap_drop ALL, no-new-privileges, non-root users for every service, client root fs read-only",
+    "notes": "PostgreSQL 16.4 backend with trust on an internal network because PgBouncer is the authentication boundary, plus five locally built PgBouncer instances. No host mounts, no privileged mode, no host network, no real secrets: 'alicepasswd', 'expiredpasswd' and 'pgbouncer-check' are fixed test fixtures."
+  },
+  "public_alternatives": [
+    {
+      "url": "https://www.pgbouncer.org/changelog.html#pgbouncer-126x",
+      "source": "upstream changelog",
+      "license": "ISC",
+      "checked_at": "2026-12-16",
+      "verdict": "advisory text only",
+      "notes": "Release notes describe the NULL-password sentinel and the accepted 'md5' password; no reproducer, configuration or trigger is published."
+    },
+    {
+      "url": "https://github.com/pgbouncer/pgbouncer/commit/d297aaa800d6a91d5017b9ecd9c0178ec4b89f21",
+      "source": "github",
+      "commit": "d297aaa800d6a91d5017b9ecd9c0178ec4b89f21",
+      "license": "ISC",
+      "checked_at": "2026-12-16",
+      "verdict": "upstream fix, not an exploit",
+      "notes": "Three-line fix plus pytest regression tests that an expired role and a passwordless role are rejected under md5 and scram-sha-256; no wire-level reproducer, so this PoC derives the trigger from the code path."
+    },
+    {
+      "url": "https://github.com/pgbouncer/pgbouncer/commit/bf40512ecb279e5aebdd5dfa080b9157e13d40a4",
+      "source": "github",
+      "commit": "bf40512ecb279e5aebdd5dfa080b9157e13d40a4",
+      "license": "ISC",
+      "checked_at": "2026-12-16",
+      "verdict": "same fix on master",
+      "notes": "Identical change cherry-picked onto master; no public PoC found at review time."
+    }
+  ],
+  "brand": "vulnz.watch",
+  "x_post": "CVE-2026-145678: PgBouncer 1.6-1.26.1 stores \"md5\" when auth_query returns NULL, so passwordless or expired roles log in with password md5. Fixed in 1.26.2. Docker PoC replays md5/plain logins on 1.26.1, 1.26.1+fix and 1.26.2."
+}
