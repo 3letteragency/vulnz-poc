@@ -1,0 +1,87 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-8370",
+  "signal_id": 8370,
+  "signal_uid": "cve:CVE-2026-149818",
+  "tier": "LIVE_CVE_HEADLINE_UNAUTH",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 2,
+  "agent": "poc-agent-1",
+  "lease_until": "2026-12-16T22:39:04Z",
+  "updated_at": "2026-12-16T18:41:55Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-16T18:22:00Z",
+      "result": "ok",
+      "notes": "GHSA-7cp4-9h55-9589 / CVE-2026-149818 -\u003e fix commit 2bed7b30629f078bd24d29658aef6d585d754b30 (PR grpc/grpc#44251), released in grpcio 1.84.5 / 1.85.5 / 1.86.1. Pinned cp312 manylinux wheels grpcio 1.86.0 (sha256 89c611fe...44cd5c) and 1.86.1 (sha256 9c0c2433...a3bffb5) plus typing_extensions 4.16.0 (481caa48...70c2e8). The fix applies to the 1.86.0 sdist with patch -p1 and yields sources byte-identical to 1.86.1 for the four aio files."
+    },
+    {
+      "step": "build",
+      "at": "2026-12-16T18:27:00Z",
+      "result": "ok",
+      "notes": "Dockerfile on python:3.12-slim-bookworm (digest 44cf1793...) installs both wheels into /opt/grpcio/\u003cversion\u003e and asserts grpc.__version__ at build time; build-time download only, runtime offline."
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-16T18:28:14Z",
+      "result": "ok",
+      "notes": "1.86.0: raw non-UTF-8 :path -\u003e grpc-status 1 + RST_STREAM + GOAWAY; UnicodeDecodeError at server.pyx.pxi:1115; all later registered and generic RPCs UNAVAILABLE (health_post exit 3); library trigger CANCELLED and fatal (exit 3); request-call RPCState 3 -\u003e 2 after cancel (exit 4)."
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-16T18:28:14Z",
+      "result": "ok",
+      "notes": "1.86.1: same raw request answered grpc-status 12 (UNIMPLEMENTED); no decode error logged; registered and generic RPCs OK afterwards; request-call RPCState stays at 3 until Core completes it; all exit codes 0."
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T18:33:00Z",
+      "result": "ok",
+      "notes": "README.md, analysis.md, harness.py, run.sh, Dockerfile, docker-compose.yml, fix-cve-2026-149818.patch, expected/ (2 container reports + 4 raw server logs), poc.json (schema 1.1), x_post.txt."
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T18:36:00Z",
+      "result": "fail",
+      "notes": "reviewer: changes_requested. Blocking: expected/*.log are dropped by .gitignore and publish.py's '*.log' pattern (4 of 19 files would not be published). Gate 6: public_alternatives[] lacked structured source/commit/license/checked_at."
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T18:37:30Z",
+      "result": "ok",
+      "notes": "revision 2 packaging fix: renamed the four captures to expected/\u003cvariant\u003e-server-raw.txt and expected/\u003cvariant\u003e-server-lib.txt, updated verify.sh's expected/ writer (and the .txt rationale comment), README.md and analysis.md references; no .gitignore or publish.py change, no force-add."
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T18:37:50Z",
+      "result": "ok",
+      "notes": "revision 2 provenance fix: all four public_alternatives[] entries now carry source, commit, license and checked_at (advisory and search entries state n/a where not applicable); fix commit 2bed7b3 recorded as a field on the advisory and PR entries; revision bumped to 2."
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T18:38:00Z",
+      "result": "ok",
+      "notes": "./verify.sh after the changes: exit 0, 13/13 checks, evidence_digest sha256:c93bfe2f35c58fad181ae1509a9763b8dce6d5da7fadf4eddbb7e59e4f7ce022 (unchanged), expected/ regenerated as 2 reports + 4 *.txt captures, shipped result.json sha256 c2d9ab82...2360d950 recorded in poc.json.verification.result_sha256. 'git add -n -- poc/vulnz-8370' lists all 19 files."
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T18:39:04Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T18:39:24Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=e24b652ef988 evidence_digest=sha256:c93bfe2f35c58fad181ae1509a9763b8dce6d5da7fadf4eddbb7e59e4f7ce022 (shipped result.json preserved)"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-16T18:41:55Z",
+      "result": "ok",
+      "notes": "review approved; ready for publisher"
+    }
+  ]
+}

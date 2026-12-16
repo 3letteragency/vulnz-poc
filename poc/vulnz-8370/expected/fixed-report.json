@@ -1,0 +1,166 @@
+{
+ "attack": {
+  "bad_method_hex": "2f746573742e4563686f536572766963652f4563686ffffe",
+  "grpcio_version": "1.86.1",
+  "malformed": {
+   "code": "UNIMPLEMENTED",
+   "details": "Method not found!",
+   "ok": false,
+   "status": "RPC_ERROR"
+  },
+  "post_generic": {
+   "elapsed_ms": 4,
+   "method": "/test.EchoService/Echo",
+   "ok": true,
+   "registered": false,
+   "status": "OK"
+  },
+  "post_registered": {
+   "elapsed_ms": 4,
+   "method": "/test.EchoService/Echo",
+   "ok": true,
+   "registered": true,
+   "status": "OK"
+  },
+  "pre_generic": {
+   "elapsed_ms": 3,
+   "method": "/test.EchoService/Echo",
+   "ok": true,
+   "registered": false,
+   "status": "OK"
+  },
+  "pre_registered": {
+   "elapsed_ms": 7,
+   "method": "/test.EchoService/Echo",
+   "ok": true,
+   "registered": true,
+   "status": "OK"
+  },
+  "server_healthy_after": true,
+  "target": "127.0.0.1:50052",
+  "verdict": "healthy"
+ },
+ "exit_codes": {
+  "attack": 0,
+  "health_post": 0,
+  "health_pre": 0,
+  "raw": 0,
+  "server_lib": 0,
+  "server_raw": 0,
+  "uaf": 0
+ },
+ "grpcio_version_requested": "1.86.1",
+ "health_post": {
+  "generic": {
+   "elapsed_ms": 4,
+   "method": "/test.EchoService/Echo",
+   "ok": true,
+   "registered": false,
+   "status": "OK"
+  },
+  "grpcio_version": "1.86.1",
+  "healthy": true,
+  "registered": {
+   "elapsed_ms": 3,
+   "method": "/test.EchoService/Echo",
+   "ok": true,
+   "registered": true,
+   "status": "OK"
+  },
+  "target": "127.0.0.1:50051"
+ },
+ "health_pre": {
+  "generic": {
+   "elapsed_ms": 3,
+   "method": "/test.EchoService/Echo",
+   "ok": true,
+   "registered": false,
+   "status": "OK"
+  },
+  "grpcio_version": "1.86.1",
+  "healthy": true,
+  "registered": {
+   "elapsed_ms": 12,
+   "method": "/test.EchoService/Echo",
+   "ok": true,
+   "registered": true,
+   "status": "OK"
+  },
+  "target": "127.0.0.1:50051"
+ },
+ "log_digests": {
+  "server_lib.log": "aa05f3c53ef11fb59bbb5fecdb9bd4e6a28988db196e6f7266298cf90fd4592c",
+  "server_raw.log": "5fe34a65fe5efaeda15857cdd9e56128b56fad371b924626d54d28a20f70a440"
+ },
+ "logs": {
+  "server_lib.log": "{\"event\": \"listening\", \"port\": 50052}\n",
+  "server_raw.log": "{\"event\": \"listening\", \"port\": 50051}\n"
+ },
+ "raw": {
+  "connected": true,
+  "elapsed_ms": 4004,
+  "grpcio_version": "1.86.1",
+  "path_hex": "2f746573742e4563686f536572766963652f4563686ffffe",
+  "response_frame_types": [
+   "SETTINGS",
+   "WINDOW_UPDATE",
+   "SETTINGS",
+   "WINDOW_UPDATE",
+   "PING",
+   "HEADERS"
+  ],
+  "response_frames": [
+   {
+    "flags": 0,
+    "len": 24,
+    "stream_id": 0,
+    "type": "SETTINGS"
+   },
+   {
+    "flags": 0,
+    "len": 4,
+    "stream_id": 0,
+    "type": "WINDOW_UPDATE"
+   },
+   {
+    "flags": 1,
+    "len": 0,
+    "stream_id": 0,
+    "type": "SETTINGS"
+   },
+   {
+    "flags": 0,
+    "len": 4,
+    "stream_id": 0,
+    "type": "WINDOW_UPDATE"
+   },
+   {
+    "flags": 0,
+    "len": 8,
+    "stream_id": 0,
+    "type": "PING"
+   },
+   {
+    "flags": 5,
+    "grpc_message": "Method not found!",
+    "grpc_status": "12",
+    "http_status": null,
+    "len": 80,
+    "payload_hex": "88400c636f6e74656e742d74797065106170706c69636174696f6e2f67727063400b677270632d737461747573023132000c677270632d6d657373616765114d6574686f64206e6f7420666f756e6421",
+    "stream_id": 1,
+    "type": "HEADERS"
+   }
+  ],
+  "target": "127.0.0.1:50051"
+ },
+ "uaf": {
+  "after_cancel": 3,
+  "after_stop": 0,
+  "baseline": 2,
+  "grpcio_version": "1.86.1",
+  "parked": 3,
+  "probe": "rpc_state_lifetime",
+  "state_released_while_core_armed": false,
+  "verdict": "state_kept_alive"
+ }
+}

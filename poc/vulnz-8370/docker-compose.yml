@@ -1,0 +1,30 @@
+# Optional entry point; verify.sh drives the same image directly.
+#
+#   docker compose build
+#   docker compose run --rm vulnerable
+#   docker compose run --rm fixed
+#
+# Both services are offline: the harness only talks to 127.0.0.1 inside its own
+# network namespace.
+services:
+  vulnerable:
+    build: .
+    image: vulnz-8370-grpcio:local
+    command: ["1.86.0", "/tmp/out"]
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 1g
+    restart: "no"
+
+  fixed:
+    build: .
+    image: vulnz-8370-grpcio:local
+    command: ["1.86.1", "/tmp/out"]
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 1g
+    restart: "no"

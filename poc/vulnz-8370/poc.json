@@ -1,0 +1,158 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-8370",
+  "name": "grpc.aio non-UTF-8 request path: serving-loop denial of service and request-call RPCState use-after-free",
+  "signal_id": 8370,
+  "signal_uid": "cve:CVE-2026-149818",
+  "signal_url": "https://vulnz.watch/v/8370",
+  "signal_kind": "CVE",
+  "signal_primary_cve": "CVE-2026-149818",
+  "origin_signal_id": 8370,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "high_crit_backfill",
+    "reason": "live CRITICAL CVE headline (CVSS 4.0 9.2, unauthenticated network attack) against a widely deployed open-source package; both vulnerable and fixed releases are on PyPI, so the delta is reproducible in a self-contained Docker harness"
+  },
+  "revision": 2,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": "CVE-2026-149818",
+  "cves": [
+    "CVE-2026-149818"
+  ],
+  "product": {
+    "vendor": "gRPC (Google)",
+    "name": "grpcio - grpc.aio (AsyncIO) server",
+    "vulnerable": [
+      "1.86.0"
+    ],
+    "fixed": [
+      "1.86.1"
+    ]
+  },
+  "bug_class": "use-after-free (CWE-416) and uncaught-exception denial of service (CWE-248)",
+  "impact": {
+    "type": "unauthenticated remote denial of service: one HTTP/2 request whose :path is not valid UTF-8 raises UnicodeDecodeError in the serving loop and the grpc.aio server stops accepting RPCs; the same request path cancels pending request-calls, freeing their RPCState while gRPC Core still holds C pointers into it (the advisory's route to remote code execution)",
+    "auth": "none",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "grpcio 1.86.0 (manylinux cp312 wheel, sha256 89c611fe...): a raw HTTP/2 request with :path b'/test.EchoService/Echo\\xff\\xfe' is answered with grpc-status 1 (CANCELLED) + RST_STREAM + GOAWAY, the server logs \"UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 22: invalid start byte\" from _server_main_loop, and every later registered and generic RPC fails with UNAVAILABLE (connection refused). The same request through the grpc.aio client is also CANCELLED and kills the server. In-process, a cancelled request-call drops its RPCState (armed count 3 -> 2) while Core still points into it.",
+    "fixed": "grpcio 1.86.1 (sha256 9c0c2433...): the same raw request is answered with grpc-status 12 (UNIMPLEMENTED), no decode error is logged, registered and generic RPCs keep succeeding afterwards, and the cancelled request-call RPCState stays alive (count 3 -> 3) until Core completes it. Upstream fix 2bed7b3 applied to the 1.86.0 sdist reproduces the 1.86.1 aio sources byte for byte.",
+    "sanitizer": null,
+    "checked_at": "2026-12-16T18:30:00Z",
+    "verifier": "verify.sh",
+    "attestation": "Developer-run attestation (revision 2): ./verify.sh built the pinned image (grpcio 1.86.0 + 1.86.1, sha256-verified wheels) and ran both builds; all 13 checks passed and evidence_digest sha256:c93bfe2f35c58fad181ae1509a9763b8dce6d5da7fadf4eddbb7e59e4f7ce022 was identical on six consecutive runs, including a clean copy outside the workspace. result.json is byte-identical across runs except its verified_at timestamp (shipped copy sha256 c2d9ab8274f55e567ef9864858585f7bd46ba86a04cb907bf8af848c2360d950); the reproducible anchors are evidence_digest and the checks list. This is not an independent verifier attestation; the verifier must reproduce the run.",
+    "result_sha256": "c2d9ab8274f55e567ef9864858585f7bd46ba86a04cb907bf8af848c2360d950",
+    "evidence_digest": "sha256:c93bfe2f35c58fad181ae1509a9763b8dce6d5da7fadf4eddbb7e59e4f7ce022",
+    "independent_runs": [
+      {
+        "by": "developer",
+        "kind": "clean-copy verify.sh run in /tmp/opencode (run 1)",
+        "at": "2026-12-16T18:28:14Z",
+        "result": "exit 0, 13/13 checks pass, evidence_digest sha256:c93bfe2f35c58fad181ae1509a9763b8dce6d5da7fadf4eddbb7e59e4f7ce022"
+      },
+      {
+        "by": "developer",
+        "kind": "clean-copy verify.sh run (run 2)",
+        "at": "2026-12-16T18:29:02Z",
+        "result": "exit 0, 13/13 checks pass, identical evidence_digest"
+      },
+      {
+        "by": "developer",
+        "kind": "clean-copy verify.sh run (run 3)",
+        "at": "2026-12-16T18:29:48Z",
+        "result": "exit 0, 13/13 checks pass, identical evidence_digest"
+      },
+      {
+        "by": "developer",
+        "kind": "clean copy verify.sh run in /tmp/opencode/clean-8370",
+        "at": "2026-12-16T18:31:06Z",
+        "result": "exit 0, 13/13 checks pass, identical evidence_digest, result.json identical except verified_at"
+      },
+      {
+        "by": "developer",
+        "kind": "clean copy verify.sh run in /tmp/opencode/clean2-8370 (revision 1 package)",
+        "at": "2026-12-16T18:32:20Z",
+        "result": "exit 0, 13/13 checks pass, identical evidence_digest, result.json identical except verified_at"
+      },
+      {
+        "by": "developer",
+        "kind": "verify.sh after the revision-2 packaging/provenance changes (this workspace)",
+        "at": "2026-12-16T18:38:00Z",
+        "result": "exit 0, 13/13 checks pass, evidence_digest sha256:c93bfe2f35c58fad181ae1509a9763b8dce6d5da7fadf4eddbb7e59e4f7ce022 (unchanged); expected/ regenerated as *.txt"
+      }
+    ],
+    "verifier_note": "verify.sh builds one image with grpcio 1.86.0 and 1.86.1 (wheel URLs and sha256 fixed in the Dockerfile), runs run.sh for each version in a --network=none container, and fails unless: both servers serve before the trigger; the raw non-UTF-8 request is CANCELLED + GOAWAY on 1.86.0 and UNIMPLEMENTED on 1.86.1; 1.86.0 logs the UnicodeDecodeError and answers UNAVAILABLE afterwards while 1.86.1 keeps serving; and the request-call RPCState is released on 1.86.0 but kept alive on 1.86.1. Captured evidence is written to expected/ with .txt names because .gitignore and backfill/publish.py both drop '*.log'. result_sha256 refers to the shipped result.json, whose only run-dependent field is verified_at.",
+    "captures": [
+      "expected/vulnerable-report.json",
+      "expected/vulnerable-server-raw.txt",
+      "expected/vulnerable-server-lib.txt",
+      "expected/fixed-report.json",
+      "expected/fixed-server-raw.txt",
+      "expected/fixed-server-lib.txt"
+    ]
+  },
+  "artifact": {
+    "path": "poc/vulnz-8370",
+    "build": "docker build -t vulnz-8370-grpcio:local . (python:3.12-slim-bookworm pinned by digest; grpcio 1.86.0 and 1.86.1 manylinux cp312 wheels plus typing_extensions 4.16.0 fetched by URL and verified by sha256; runtime needs no network)",
+    "run": "./verify.sh",
+    "source_commit": "2bed7b30629f078bd24d29658aef6d585d754b30",
+    "image": "vulnz-8370-grpcio:local (both grpcio builds in one image under /opt/grpcio/<version>)",
+    "image_digest": null,
+    "result": "result.json"
+  },
+  "provenance": {
+    "source": "https://vulnz.watch/v/8370",
+    "fix_commit": "2bed7b30629f078bd24d29658aef6d585d754b30",
+    "retrieved_at": "2026-12-16T18:22:00Z"
+  },
+  "safety": {
+    "network": "target-only",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "One image, two throwaway containers. Each container runs with --network=none (the harness only uses 127.0.0.1), --cap-drop=ALL, no-new-privileges, pids-limit 256 and 1 GiB memory; no host mounts, no published ports, no egress, no secrets. Server and client are the same upstream wheel; no public exploit code is executed. verify.sh runs 13 assertions and exits non-zero on FAIL."
+  },
+  "public_alternatives": [
+    {
+      "url": "https://github.com/grpc/grpc/security/advisories/GHSA-7cp4-9h55-9589",
+      "source": "vendor security advisory (GitHub Advisory Database, grpc/grpc)",
+      "commit": "2bed7b30629f078bd24d29658aef6d585d754b30",
+      "license": "n/a (advisory text; grpc/grpc source is Apache-2.0)",
+      "checked_at": "2026-12-16",
+      "verdict": "vendor advisory (GHSA-7cp4-9h55-9589 / CVE-2026-149818)",
+      "notes": "Documents the non-UTF-8 :path trigger, the use-after-free on servers with registered methods, the universal grpc.aio denial of service, and the mTLS/network workaround; credits OpenAI Codex Security (Khai Tran) and Damian Zgoda for the UAF. Its References block names the fix commit recorded above; no exploit code is published."
+    },
+    {
+      "url": "https://github.com/grpc/grpc/pull/44251",
+      "source": "github (grpc/grpc pull request #44251, commit below)",
+      "commit": "2bed7b30629f078bd24d29658aef6d585d754b30",
+      "license": "Apache-2.0",
+      "checked_at": "2026-12-16",
+      "verdict": "upstream fix + regression tests, released in grpcio 1.84.5 / 1.85.5 / 1.86.1",
+      "notes": "'[Python][AsyncIO] Clean up server callback references and string decoding': adds the CallbackWrapper storage-owner reference and lenient UTF-8 decoding. tests_aio/unit/server_test.py adds test_invalid_utf8_method_name_does_not_crash_server and test_cancelled_request_call_keeps_rpc_state_alive; this harness is independent but asserts the same properties end to end. The packaged fix-cve-2026-149818.patch is this commit's four aio hunks."
+    },
+    {
+      "url": "https://pypi.org/project/grpcio/1.86.1/",
+      "source": "package index (PyPI grpcio 1.86.1 release artifact used by this PoC)",
+      "commit": "n/a (binary release built from the upstream v1.86.1 tag)",
+      "license": "Apache-2.0",
+      "checked_at": "2026-12-16",
+      "verdict": "fixed release artifact",
+      "notes": "manylinux cp312 wheel grpcio-1.86.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl, sha256 9c0c24336610a4a02607336b73ddd12d8751cbff6fb1d6e3ba937ef30a3bffb5; the paired vulnerable artifact is grpcio 1.86.0, sha256 89c611fed8c28cc7963d92ce5364f4f380c8928186db90b636046aa52944cd5c."
+    },
+    {
+      "url": "https://github.com/search?q=%22CVE-2026-149818%22&type=issues",
+      "source": "github search (issues and pull requests mentioning CVE-2026-149818)",
+      "commit": "n/a",
+      "license": "n/a (search result listing only)",
+      "checked_at": "2026-12-16",
+      "verdict": "no public exploit found",
+      "notes": "As of the checked date only dependency bumps to grpcio 1.86.1 appear (e.g. crossplane/function-sdk-python#251); no PoC or exploit repository exists, so nothing untrusted was adapted or executed."
+    }
+  ],
+  "brand": "vulnz.watch",
+  "x_post": "grpcio 1.86.0 grpc.aio: one unauthenticated non-UTF-8 :path RPC halts RPC service and frees the request-call RPCState under Core's pointers. 1.86.1 replies UNIMPLEMENTED and keeps serving. CVE-2026-149818. Docker PoC."
+}

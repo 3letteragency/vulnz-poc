@@ -1,0 +1,9 @@
+{"event": "listening", "port": 50051}
+Task exception was never retrieved
+future: <Task finished name='Task-7' coro=<<coroutine without __name__>()> exception=UnicodeDecodeError('utf-8', b'/test.EchoService/Echo\xff\xfe', 22, 23, 'invalid start byte')>
+Traceback (most recent call last):
+  File "src/python/grpcio/grpc/_cython/_cygrpc/aio/server.pyx.pxi", line 1218, in shutdown
+  File "src/python/grpcio/grpc/_cython/_cygrpc/aio/server.pyx.pxi", line 1222, in grpc._cython.cygrpc.AioServer.shutdown
+  File "src/python/grpcio/grpc/_cython/_cygrpc/aio/server.pyx.pxi", line 1202, in _start_shutting_down
+  File "src/python/grpcio/grpc/_cython/_cygrpc/aio/server.pyx.pxi", line 1115, in _server_main_loop
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 22: invalid start byte
