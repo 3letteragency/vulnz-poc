@@ -1,0 +1,69 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-2425",
+  "signal_id": 2425,
+  "signal_uid": "cve:CVE-2026-132226",
+  "tier": "ADHOC",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 1,
+  "agent": "poc-agent-1",
+  "lease_until": "2026-12-16T21:12:17Z",
+  "updated_at": "2026-12-16T17:17:36Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-16T17:09:00Z",
+      "result": "ok",
+      "notes": "vuln 5eead011d/899e96c7, fix 3f6a2abff; vendored lib/cuckoo/common/{web_utils,utils,path_utils}.py and lib/cuckoo/core/plugins.py"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-16T17:09:30Z",
+      "result": "ok",
+      "notes": "no compile step; stdlib-only harness extracts pinned upstream functions with ast"
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-16T17:10:00Z",
+      "result": "ok",
+      "notes": "5eead011d: filename escapes cape-external; module planted and executed (CAPE-2425-RCE-EXECUTED)"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-16T17:10:10Z",
+      "result": "ok",
+      "notes": "3f6a2abff: basename sanitised, write confined to cape-external, payload never imported"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T17:11:30Z",
+      "result": "ok",
+      "notes": "README/analysis/poc.json/x_post/Dockerfile/fix patch/expected logs"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T17:12:00Z",
+      "result": "ok",
+      "notes": "./verify.sh -\u003e result.json pass=true, evidence_digest d8d70110fed168cc7693af6985e0a970ed052c38a00467aaaf458f015a967295"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T17:12:17Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T17:12:18Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=d1b1334d03c7 evidence_digest=d8d70110fed168cc7693af6985e0a970ed052c38a00467aaaf458f015a967295 (shipped result.json preserved)"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-16T17:17:36Z",
+      "result": "ok",
+      "notes": "review approved; ready for publisher"
+    }
+  ]
+}

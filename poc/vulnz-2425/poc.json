@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-2425",
+  "name": "CAPEv2 third-party download filename path traversal to code execution",
+  "signal_id": 2425,
+  "signal_uid": "cve:CVE-2026-132226",
+  "signal_url": "https://vulnz.watch/v/2425",
+  "signal_kind": "CVE",
+  "signal_primary_cve": "CVE-2026-132226",
+  "origin_signal_id": 2425,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "public_upgrade",
+    "reason": "ADHOC queue item: public CVE, fix located upstream in 3f6a2abff"
+  },
+  "revision": 1,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": "CVE-2026-132226",
+  "cves": [
+    "CVE-2026-132226"
+  ],
+  "product": {
+    "vendor": "CAPEv2",
+    "name": "CAPEv2 web submission (kevoreilly/CAPEv2)",
+    "vulnerable": [
+      "5eead011d13d74cf0e8699967d36bf91e1a86db4",
+      "899e96c79569b26940031a7cd22ee81161c35f4e"
+    ],
+    "fixed": [
+      "3f6a2abff0eb7420f0bf78386208fe270fc16945"
+    ]
+  },
+  "bug_class": "path-traversal (CWE-22) to arbitrary file write and code execution",
+  "impact": {
+    "type": "user-supplied filename= option escapes <tmppath>/cape-external and writes a module into modules/processing/, imported and executed at service restart",
+    "auth": "none with default web_auth.enabled=false; low-privileged submitting user when auth is enabled",
+    "rce": true,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "5eead011d: filename ../../../modules/processing/cape_traversal_pwn.py escapes cape-external, module is written and executed by import_package (marker CAPE-2425-RCE-EXECUTED)",
+    "fixed": "3f6a2abff: basename sanitised and realpath confined to cape-external, no module planted, loader imports nothing attacker-controlled",
+    "sanitizer": null,
+    "checked_at": "2026-12-16T17:10:37Z",
+    "verifier": "verify.sh"
+  },
+  "artifact": {
+    "path": "poc/vulnz-2425",
+    "build": "docker compose build",
+    "run": "./verify.sh",
+    "source_commit": "5eead011d13d74cf0e8699967d36bf91e1a86db4",
+    "image": null,
+    "image_digest": null,
+    "result": "result.json"
+  },
+  "provenance": {
+    "source": "https://vulnz.watch/v/2425",
+    "fix_commit": "3f6a2abff0eb7420f0bf78386208fe270fc16945",
+    "retrieved_at": "2026-12-16T17:11:00Z"
+  },
+  "safety": {
+    "network": "none",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "Offline stdlib Python harness over vendored upstream files; writes only inside a self-deleted tempfile.mkdtemp tree; no services, no host paths, no secrets."
+  },
+  "public_alternatives": [],
+  "brand": "vulnz.watch",
+  "x_post": "CVE-2026-132226: CAPEv2 5eead011d joins the user 'filename' option into the third-party sample download path, so a crafted submission writes a .py into modules/processing/ that runs on restart. Fixed in 3f6a2abff. Python harness PoC."
+}

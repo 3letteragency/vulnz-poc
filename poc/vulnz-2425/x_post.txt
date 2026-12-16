@@ -1,0 +1,1 @@
+CVE-2026-132226: CAPEv2 5eead011d joins the user 'filename' option into the third-party sample download path, so a crafted submission writes a .py into modules/processing/ that runs on restart. Fixed in 3f6a2abff. Python harness PoC.
