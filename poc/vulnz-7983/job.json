@@ -1,0 +1,74 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-7983",
+  "signal_id": 7983,
+  "tier": "ADHOC",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 1,
+  "agent": "poc-agent-1",
+  "lease_until": "2026-12-17T00:00:41Z",
+  "updated_at": "2026-12-16T20:05:24Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-16T19:48:25Z",
+      "result": "ok",
+      "notes": "claimed"
+    },
+    {
+      "step": "source",
+      "at": "2026-12-16T19:50:00Z",
+      "result": "ok",
+      "notes": "CVE-2026-145678 fix identified: d297aaa (stable-1.26, in tag pgbouncer_1_26_2) / bf40512 (master); vulnerable tag pgbouncer_1_26_1 f03e9bf, fixed tag pgbouncer_1_26_2 b346c7d; sentinel introduced by 35a8a576 (1.6+)"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-16T19:53:00Z",
+      "result": "ok",
+      "notes": "images built from pinned tags: pgb-vuln / pgb-vuln-plain (1.26.1), pgb-patched (1.26.1 + d297aaa only), pgb-fixed / pgb-fixed-plain (1.26.2), pg backend, client probe"
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-16T19:54:45Z",
+      "result": "ok",
+      "notes": "1.26.1 accepts password \"md5\" for nopwuser (no password) and expireduser (VALID UNTIL 1999) over md5 and plain auth; SELECT current_user returns the role; any other password rejected"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-16T19:54:55Z",
+      "result": "ok",
+      "notes": "1.26.2 and 1.26.1+d297aaa reject both logins with FATAL: password authentication failed, no backend connection; real md5 control login and wrong-password control unchanged"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T19:58:00Z",
+      "result": "ok",
+      "notes": "README.md, analysis.md, Dockerfile, docker-compose.yml, verify.sh, client/, pg/, pgbouncer*.ini, fix patch, expected/, poc.json, x_post.txt"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T19:59:00Z",
+      "result": "ok",
+      "notes": "three runs (in place + clean copies /tmp/opencode/vr1, /tmp/opencode/vr2) exit 0, 18/18 checks, evidence_digest sha256:579b159f0ce405c710f043ab9dcc28eaa24a6ec2e63e7209b6b06da44d957c3b, result.json sha256 9eae384cc71074f95cef4384d85dfdb6955ea9fdf7c3ba8a1beae3b9294c312c"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T20:00:41Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T20:01:12Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=9eae384cc710 evidence_digest=sha256:579b159f0ce405c710f043ab9dcc28eaa24a6ec2e63e7209b6b06da44d957c3b (shipped result.json preserved)"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-16T20:05:24Z",
+      "result": "ok",
+      "notes": "review approved; ready for publisher"
+    }
+  ]
+}

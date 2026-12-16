@@ -1,0 +1,117 @@
+networks:
+  poc-net:
+    # Isolated, target-only network: services reach each other by compose DNS
+    # name and nothing can leave the network.
+    internal: true
+
+x-hardening: &hardening
+  restart: "no"
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  pids_limit: 256
+  networks:
+    - poc-net
+
+services:
+  pg:
+    build: ./pg
+    hostname: pg
+    user: postgres
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_INITDB_ARGS: "--auth-local=trust --auth-host=trust"
+    command:
+      - postgres
+      - -c
+      - hba_file=/etc/poc/pg_hba.conf
+    <<: *hardening
+
+  pgb-vuln:
+    build:
+      context: .
+      args:
+        PGB_TAG: pgbouncer_1_26_1
+        PGB_COMMIT: f03e9bf263d7ccd5d1d152a61811bf3258dd6b87
+        PGB_PATCH: ""
+    hostname: pgb-vuln
+    depends_on:
+      - pg
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    <<: *hardening
+
+  pgb-patched:
+    # 1.26.1 + the single upstream fix commit only: isolates the delta to it.
+    build:
+      context: .
+      args:
+        PGB_TAG: pgbouncer_1_26_1
+        PGB_COMMIT: f03e9bf263d7ccd5d1d152a61811bf3258dd6b87
+        PGB_PATCH: fix-auth-query-null-password.patch
+    hostname: pgb-patched
+    depends_on:
+      - pg
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    <<: *hardening
+
+  pgb-fixed:
+    build:
+      context: .
+      args:
+        PGB_TAG: pgbouncer_1_26_2
+        PGB_COMMIT: b346c7d623d50fd0e681ef4b9fded0da249a2d78
+        PGB_PATCH: ""
+    hostname: pgb-fixed
+    depends_on:
+      - pg
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    <<: *hardening
+
+  # Same two images, cleartext ("password") auth_type: the second client
+  # verification path the advisory mentions.
+  pgb-vuln-plain:
+    build:
+      context: .
+      args:
+        PGB_TAG: pgbouncer_1_26_1
+        PGB_COMMIT: f03e9bf263d7ccd5d1d152a61811bf3258dd6b87
+        PGB_PATCH: ""
+    hostname: pgb-vuln-plain
+    depends_on:
+      - pg
+    command: ["/usr/local/bin/pgbouncer", "/etc/pgbouncer/pgbouncer-password.ini"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    <<: *hardening
+
+  pgb-fixed-plain:
+    build:
+      context: .
+      args:
+        PGB_TAG: pgbouncer_1_26_2
+        PGB_COMMIT: b346c7d623d50fd0e681ef4b9fded0da249a2d78
+        PGB_PATCH: ""
+    hostname: pgb-fixed-plain
+    depends_on:
+      - pg
+    command: ["/usr/local/bin/pgbouncer", "/etc/pgbouncer/pgbouncer-password.ini"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    <<: *hardening
+
+  client:
+    build: ./client
+    depends_on:
+      - pgb-vuln
+      - pgb-patched
+      - pgb-fixed
+      - pgb-vuln-plain
+      - pgb-fixed-plain
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    <<: *hardening
