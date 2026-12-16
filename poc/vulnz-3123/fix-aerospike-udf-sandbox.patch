@@ -1,0 +1,173 @@
+CVE-2026-55756 / AER-6914 - Lua UDF sandbox escape
+
+Upstream fix, server-side portion: aerospike-server commit
+0dbbf31981d9ef8f3f0b2c4a5a3008e30e3b9afb ("AER-6914 - Remove risky lua
+functions to prevent UDF sandbox escape", 2026-05-22), shipped in
+5.7.0.32 / 7.1.0.25 / 7.2.0.19 / 8.0.0.17 / 8.1.2.2.
+
+What this patch does:
+
+  * as/src/base/cfg.c        new "mod-lua { allow-unsafe-lua <bool> }" option,
+                             stored as the negative flag unsafe_lua_disabled;
+                             legacy permissive default is kept (false), with a
+                             startup warning when unsafe Lua is allowed.
+  * as/src/base/udf_cask.c   with the sandbox on, udf-put only accepts *.lua
+                             filenames (native .so / SONAME shapes refused with
+                             error=unsafe_lua_disabled) and SMD-sourced UDFs are
+                             filtered the same way.
+  * as/include/base/udf_cask.h
+                             udf_filename_has_ext() helper (case-sensitive).
+  * modules/mod-lua          submodule bump 16da737 -> 1370a970, which is where
+                             create_state()/validate() stop calling
+                             luaL_openlibs() unconditionally and drop
+                             os/io/debug/package.loadlib from the sandboxed
+                             state.  The mod-lua repository is not public, so
+                             only the pointer bump is visible here.
+
+Related fix commits (same change on the other release lines, plus the release
+engineering commits in the advisory's reference list):
+  5357e79e1bc1b071e70f7f5f81122a0e330ca879  (8.x, main branch)
+  59a9d986a788037582e5e3e752cd66ab33a3760b  (5.7.0.32 backport)
+  970e9c0049adac097fb843a6327d53ac81c21eec
+  b467e4d3f364453d66bdf0fb3699eeaf00949e03
+
+diff --git a/as/include/base/udf_cask.h b/as/include/base/udf_cask.h
+index 7b056493..93c9e27b 100644
+--- a/as/include/base/udf_cask.h
++++ b/as/include/base/udf_cask.h
+@@ -46,6 +46,26 @@ void udf_cask_info_list(const char* name, const char* params, cf_dyn_buf* out);
+ void udf_cask_info_put(const char* name, const char* params, cf_dyn_buf* out);
+ void udf_cask_info_remove(const char* name, const char* params, cf_dyn_buf* out);
+ 
++// Case-sensitive: the mod-lua runtime open path is byte-exact (create_state's
++// "%s/%s.lua" + luaL_loadfilex, require()'s "%s/?.lua", is_native_module's
++// "%s/%s.so"), so a case-insensitive gate would accept foo.LUA at the
++// info-handler boundary only for invocation to fail with a generic UDF error
++// when the open misses the lowercase path. Mirror the runtime instead.
++// Aligned with mod-lua's hasext / dropext / cache_add_file (all strncmp /
++// strcmp). Dev environments on case-insensitive filesystems (default macOS,
++// vfat, NTFS) must use lowercase extensions. Defined in the header so unit
++// tests can link against it without exposing the symbol through a separate
++// header - same treatment as udf_filename_is_valid.
++static inline bool
++udf_filename_has_ext(const char* filename, const char* ext)
++{
++	size_t filename_len = strlen(filename);
++	size_t ext_len = strlen(ext);
++
++	return ext_len < filename_len &&
++			strcmp(filename + filename_len - ext_len, ext) == 0;
++}
++
+ // Returns true iff filename is a single basename safe to combine with the
+ // UDF user_path. Accepts only the byte set [A-Za-z0-9._-$]; additionally
+ // rejects empty names, names beginning with '.', and the substring "..".
+diff --git a/as/src/base/cfg.c b/as/src/base/cfg.c
+index 4a889b9b..f9c3785d 100644
+--- a/as/src/base/cfg.c
++++ b/as/src/base/cfg.c
+@@ -229,6 +229,7 @@ cfg_set_defaults()
+ 	// Mod-lua defaults.
+ 	c->mod_lua.server_mode = true;
+ 	c->mod_lua.cache_enabled = true;
++	c->mod_lua.unsafe_lua_disabled = false;
+ 	strcpy(c->mod_lua.user_path, "/opt/aerospike/usr/udf/lua");
+ 
+ 	// TODO - security set default config API?
+@@ -713,6 +714,7 @@ typedef enum {
+ 
+ 	// Mod-lua options:
+ 	CASE_MOD_LUA_CACHE_ENABLED,
++	CASE_MOD_LUA_ALLOW_UNSAFE_LUA,
+ 	CASE_MOD_LUA_USER_PATH,
+ 
+ 	// Security options:
+@@ -1343,6 +1345,7 @@ const cfg_opt NAMESPACE_GEO2DSPHERE_WITHIN_OPTS[] = {
+ 
+ const cfg_opt MOD_LUA_OPTS[] = {
+ 		{ "cache-enabled",					CASE_MOD_LUA_CACHE_ENABLED },
++		{ "allow-unsafe-lua",				CASE_MOD_LUA_ALLOW_UNSAFE_LUA },
+ 		{ "user-path",						CASE_MOD_LUA_USER_PATH },
+ 		{ "}",								CASE_CONTEXT_END }
+ };
+@@ -4153,6 +4156,13 @@ as_config_init(const char* config_file)
+ 			case CASE_MOD_LUA_CACHE_ENABLED:
+ 				c->mod_lua.cache_enabled = cfg_bool(&line);
+ 				break;
++			case CASE_MOD_LUA_ALLOW_UNSAFE_LUA:
++				// User-facing knob is positive ("allow unsafe Lua"); the
++				// internal flag is negative ("unsafe Lua disabled") so
++				// embedders that zero-init the mod_lua_config struct get the
++				// legacy permissive default.
++				c->mod_lua.unsafe_lua_disabled = ! cfg_bool(&line);
++				break;
+ 			case CASE_MOD_LUA_USER_PATH:
+ 				cfg_strcpy(&line, c->mod_lua.user_path,
+ 						sizeof(c->mod_lua.user_path));
+@@ -4654,6 +4664,13 @@ as_config_post_process(as_config* c, const char* config_file)
+ 	// Configuration checks and special defaults that differ between CE and EE.
+ 	cfg_post_process();
+ 
++	if (! c->mod_lua.unsafe_lua_disabled) {
++		cf_warning(AS_CFG, "mod-lua: allow-unsafe-lua is true - Lua UDFs have "
++				"access to os/io/debug and can load native .so modules; set "
++				"allow-unsafe-lua false in the mod-lua stanza to harden the "
++				"UDF sandbox");
++	}
++
+ 	// Check the configured file descriptor limit against the system limit.
+ 	struct rlimit fd_limit;
+ 
+diff --git a/as/src/base/udf_cask.c b/as/src/base/udf_cask.c
+index b8a03c85..2c7924e6 100644
+--- a/as/src/base/udf_cask.c
++++ b/as/src/base/udf_cask.c
+@@ -277,6 +277,17 @@ udf_cask_info_put(const char* name, const char* params, cf_dyn_buf* out)
+ 		return;
+ 	}
+ 
++	// Allowlist: with the sandbox on, only .lua UDFs are accepted. Catches
++	// SONAME shapes (foo.so.1) and any other extension a ".so" denylist would
++	// miss. Case-sensitive (see udf_filename_has_ext below) - foo.LUA is
++	// rejected here rather than persisted and silently failing at invocation.
++	if (g_config.mod_lua.unsafe_lua_disabled &&
++			! udf_filename_has_ext(filename, ".lua")) {
++		cf_warning(AS_UDF, "udf-put: unsafe Lua disabled: %s", filename);
++		cf_dyn_buf_append_string(out, "error=unsafe_lua_disabled");
++		return;
++	}
++
+ 	char content_len[10 + 1];
+ 	int content_len_len = (int)sizeof(content_len);
+ 
+@@ -305,7 +316,7 @@ udf_cask_info_put(const char* name, const char* params, cf_dyn_buf* out)
+ 	uint32_t len32;
+ 
+ 	if (cf_str_atoi_u32(content_len, &len32) != 0 || len32 % 4 != 0) {
+-		cf_warning(AS_UDF, "invalid content-len %s", udf_type);
++		cf_warning(AS_UDF, "invalid content-len %s", content_len);
+ 		cf_dyn_buf_append_string(out, "error=invalid_content_len");
+ 		return;
+ 	}
+@@ -494,6 +505,14 @@ udf_cask_smd_accept_cb(const cf_vector* items, as_smd_accept_type accept_type)
+ 		}
+ 		// else - set (startup and runtime).
+ 
++		if (g_config.mod_lua.unsafe_lua_disabled &&
++				! udf_filename_has_ext(item->key, ".lua")) {
++			cf_warning(AS_UDF,
++					"ignoring SMD UDF item (unsafe Lua disabled): %s (accept_type %d)",
++					item->key, accept_type);
++			continue;
++		}
++
+ 		json_error_t json_error;
+ 		json_t* item_obj = json_loads(item->value, 0, &json_error);
+ 
+diff --git a/modules/mod-lua b/modules/mod-lua
+index 16da7372..1370a970 160000
+--- a/modules/mod-lua
++++ b/modules/mod-lua
+@@ -1 +1 @@
+-Subproject commit 16da7372589ea9fcc40312526ffb8bc37a136dcc
++Subproject commit 1370a970338c0396ea88149df6e26ad78d9c28af

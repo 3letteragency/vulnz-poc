@@ -1,0 +1,124 @@
+vulnerable-1  | link eth0 state up
+vulnerable-1  | link eth0 state up in 0
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (as): (as.c:346) <><><><><><><><><><>  Aerospike Community Edition build 8.1.1.2  <><><><><><><><><><>
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (as): (as.c:348) starting Aerospike Community Edition build 8.1.1.2 os ubuntu24.04 arch x86_64 sha f45afb5
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) # Aerospike CE configuration for the CVE-2026-55756 PoC (vulnerable side).
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) #
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) # This is the stock 8.1.1.2 configuration shape (single node, in-memory
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) # namespace).  There is deliberately no "mod-lua" stanza: the 8.1.1.2 config
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) # parser has no sandbox knob, and mod-lua always opens the full Lua standard
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) # library set (os, io, debug, package.loadlib).
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) service {
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 	cluster-name vulnz3123
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) }
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) logging {
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 	console {
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 		context any info
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 	}
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) }
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) network {
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 	service {
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 		address any
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 		port 3000
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 	}
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 	heartbeat {
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 		mode mesh
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 		address local
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 		port 3002
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 		interval 150
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 		timeout 10
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 	}
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 	fabric {
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 		address local
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 		port 3001
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 	}
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) }
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) namespace test {
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 	replication-factor 1
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 	nsup-period 120
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 	storage-engine memory {
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 		data-size 536870912
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) 	}
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4468) }
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4500) system file descriptor limit: 65535, proto-fd-max: 15000
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (hardware): (hardware.c:1989) detected 4 CPU(s), 4 core(s), 1 NUMA node(s)
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (socket): (socket.c:2679) Node port 3001, node ID bb9f373dee8c12a
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (config): (cfg.c:4536) node-id bb9f373dee8c12a
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: WARNING (os): (os.c:210) failed min-free-kbytes check - min-free-kbytes should be at least 1150976
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: WARNING (os): (os.c:207) failed swappiness check - swappiness not set to 0
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: WARNING (config): (cfg.c:5614) failed admin-port check - admin section is not configured
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: WARNING (config): (cfg.c:4914) failed best-practices checks - see 'https://docs.aerospike.com/docs/operations/install/linux/bestpractices/index.html'
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (smd): (smd.c:2347) no file '/opt/aerospike/smd/evict.smd' - starting empty
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (namespace): (namespace_ce.c:89) {test} beginning cold start
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (smd): (smd.c:2347) no file '/opt/aerospike/smd/sindex.smd' - starting empty
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (smd): (smd.c:2347) no file '/opt/aerospike/smd/truncate.smd' - starting empty
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1543) stripe-0 has 8 wblocks of size 8388608
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1543) stripe-1 has 8 wblocks of size 8388608
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1543) stripe-2 has 8 wblocks of size 8388608
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1543) stripe-3 has 8 wblocks of size 8388608
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1543) stripe-4 has 8 wblocks of size 8388608
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1543) stripe-5 has 8 wblocks of size 8388608
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1543) stripe-6 has 8 wblocks of size 8388608
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1543) stripe-7 has 8 wblocks of size 8388608
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1262) {test} found all 8 devices fresh, initializing to random 5027453054004953856
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1625) {test} loading free & defrag queues
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1767) stripe-0 init defrag profile: 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1767) stripe-4 init defrag profile: 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1767) stripe-2 init defrag profile: 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1767) stripe-7 init defrag profile: 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1767) stripe-3 init defrag profile: 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1767) stripe-5 init defrag profile: 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1767) stripe-1 init defrag profile: 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1767) stripe-6 init defrag profile: 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1644) stripe-0 init wblocks: pristine-id 1 pristine 7 free-q 0, defrag-q 0
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1644) stripe-1 init wblocks: pristine-id 1 pristine 7 free-q 0, defrag-q 0
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1644) stripe-2 init wblocks: pristine-id 1 pristine 7 free-q 0, defrag-q 0
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1644) stripe-3 init wblocks: pristine-id 1 pristine 7 free-q 0, defrag-q 0
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1644) stripe-4 init wblocks: pristine-id 1 pristine 7 free-q 0, defrag-q 0
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1644) stripe-5 init wblocks: pristine-id 1 pristine 7 free-q 0, defrag-q 0
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1644) stripe-6 init wblocks: pristine-id 1 pristine 7 free-q 0, defrag-q 0
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1644) stripe-7 init wblocks: pristine-id 1 pristine 7 free-q 0, defrag-q 0
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1773) {test} starting device maintenance threads
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1786) {test} starting write threads
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (drv-mem): (drv_mem.c:1801) {test} starting defrag threads
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (as): (as.c:432) initializing services...
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (service): (service.c:217) starting 4 service threads
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (fabric): (fabric.c:791) updated fabric published address list to {127.0.0.1:3001}
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (partition): (partition_balance.c:205) {test} 4096 partitions: found 4096 absent, 0 stored
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (smd): (smd.c:2347) no file '/opt/aerospike/smd/UDF.smd' - starting empty
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (batch): (batch.c:822) starting 4 batch-index-threads
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (health): (health.c:327) starting health monitor thread
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (fabric): (fabric.c:416) starting 8 fabric send threads
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (fabric): (fabric.c:430) starting 16 fabric rw channel recv threads
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (fabric): (fabric.c:430) starting 4 fabric ctrl channel recv threads
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (fabric): (fabric.c:430) starting 4 fabric bulk channel recv threads
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (fabric): (fabric.c:430) starting 4 fabric meta channel recv threads
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (fabric): (fabric.c:442) starting fabric accept thread
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (hb): (hb.c:6960) initializing mesh heartbeat socket: 127.0.0.1:3002
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (fabric): (socket.c:812) Started fabric endpoint 127.0.0.1:3001
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (hb): (hb.c:6990) mtu of the network is 65536
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (hb): (socket.c:812) Started mesh heartbeat endpoint 127.0.0.1:3002
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (hb): (hb.c:5504) updated heartbeat published address list to {127.0.0.1:3002}
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (nsup): (nsup.c:200) starting namespace supervisor threads
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (service): (service.c:1156) starting reaper thread
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (service): (socket.c:812) Started client endpoint 0.0.0.0:3000
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (service): (service.c:249) starting accept thread
+vulnerable-1  | Dec 16 2026 18:13:55 GMT: INFO (as): (as.c:475) service ready: soon there will be cake!
+vulnerable-1  | Dec 16 2026 18:13:57 GMT: INFO (clustering): (clustering.c:6381) principal node - proposing new cluster with succession list: bb9f373dee8c12a
+vulnerable-1  | Dec 16 2026 18:13:57 GMT: INFO (clustering): (clustering.c:5811) applied new cluster key 872a060b199c
+vulnerable-1  | Dec 16 2026 18:13:57 GMT: INFO (clustering): (clustering.c:5817) principal node - applied new succession list: bb9f373dee8c12a
+vulnerable-1  | Dec 16 2026 18:13:57 GMT: INFO (clustering): (clustering.c:5825) applied cluster size 1
+vulnerable-1  | Dec 16 2026 18:13:57 GMT: INFO (exchange): (exchange.c:2366) data exchange started with cluster key 872a060b199c
+vulnerable-1  | Dec 16 2026 18:13:57 GMT: INFO (exchange): (exchange.c:2764) exchange-compatibility-id: self 15 cluster-min 0 -> 15 cluster-max 0 -> 15
+vulnerable-1  | Dec 16 2026 18:13:57 GMT: INFO (exchange): (exchange.c:3363) received commit command from principal node bb9f373dee8c12a
+vulnerable-1  | Dec 16 2026 18:13:57 GMT: INFO (exchange): (exchange.c:3326) data exchange completed with cluster key 872a060b199c
+vulnerable-1  | Dec 16 2026 18:13:57 GMT: INFO (partition): (partition_balance.c:1083) {test} replication factor is 1
+vulnerable-1  | Dec 16 2026 18:13:57 GMT: INFO (partition): (partition_balance.c:1043) {test} rebalanced: expected-migrations (0,0,0) fresh-partitions 4096
+vulnerable-1  | Dec 16 2026 18:14:04 GMT: INFO (udf): (udf_cask.c:402) UDF module /opt/aerospike/usr/udf/lua/poc.lua registered
+vulnerable-1  | Dec 16 2026 18:14:04 GMT: INFO (udf): (udf_cask.c:402) UDF module /opt/aerospike/usr/udf/lua/native.so registered

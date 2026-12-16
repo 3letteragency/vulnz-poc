@@ -1,0 +1,94 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-3123",
+  "name": "Aerospike CE Lua UDF sandbox escape to root RCE (CVE-2026-55756)",
+  "signal_id": 3123,
+  "signal_uid": "cve:CVE-2026-55756",
+  "signal_url": "https://vulnz.watch/v/3123",
+  "signal_kind": "CVE",
+  "signal_primary_cve": "CVE-2026-55756",
+  "origin_signal_id": 3123,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "high_crit_backfill",
+    "reason": "CRITICAL CVE (9.3) with public advisory and fix commits; operator selected the feed entry for an official PoC"
+  },
+  "revision": 1,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": "CVE-2026-55756",
+  "cves": [
+    "CVE-2026-55756"
+  ],
+  "product": {
+    "vendor": "Aerospike",
+    "name": "Aerospike Database Server (Community Edition, aerospike-server)",
+    "vulnerable": [
+      "8.1.1.2 (tested)",
+      "3.1.3 through 5.7.0.31, 7.1.0 through 7.1.0.24, 7.2.0 through 7.2.0.18, 8.0.0 through 8.0.0.16, 8.1.0 through 8.1.2.1 (advisory)"
+    ],
+    "fixed": [
+      "8.1.2.2 (tested, requires mod-lua { allow-unsafe-lua false })",
+      "5.7.0.32, 7.1.0.25, 7.2.0.19, 8.0.0.17 (advisory, same config requirement)",
+      "8.2.0.0 and later (hardened default)"
+    ]
+  },
+  "bug_class": "sandbox-escape / code-injection (CWE-94): Lua UDF reaches os/io/debug/package.loadlib",
+  "impact": {
+    "type": "unauthenticated remote command execution as the asd user (root in the official container image)",
+    "auth": "none on Community Edition; PERM_UDF_ADMIN (udf-admin) on Enterprise/Federal",
+    "rce": true,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "8.1.1.2: unauthenticated udf-put returns ok and executes top-level os.execute/io.popen during validation; udf-get returns the command output 0 (uid=0/root); native.so upload accepted and registered",
+    "fixed": "8.1.2.2 + mod-lua { allow-unsafe-lua false }: udf-put fails validation with 'attempt to index a nil value (global io)' (error=compile_error), no marker file (error=not_found), native.so refused with error=unsafe_lua_disabled",
+    "sanitizer": null,
+    "checked_at": "2026-12-16T18:12:00Z",
+    "verifier": "verify.sh (docker compose, three offline single-node targets behind a socat port sidecar, host python3 client)",
+    "attestation": "result.json evidence_digest=sha256:bd5d186a8c3bbaff058a70ea8ac40511cc6e25693fa06d8bc01d496b8323196d, recomputable from the embedded evidence_normalized object; byte-identical result.json from the package dir and from a clean copy; re-run after the compose hardening (internal network, capability drop, resource limits, socat sidecar) produced the same digest and the same 8/8 matrix; negative control (vulnerable endpoint pointed at the fixed node) exits 1"
+  },
+  "artifact": {
+    "path": "poc/vulnz-3123",
+    "build": "docker compose -p vulnz-3123 build",
+    "run": "./verify.sh",
+    "source_commit": "0dbbf31981d9ef8f3f0b2c4a5a3008e30e3b9afb",
+    "image": "aerospike/aerospike-server:8.1.1.2 (vulnerable), aerospike/aerospike-server:8.1.2.2 (fixed)",
+    "image_digest": "sha256:9fab3e95d4ebd2fd460f39b28fc9ab178abbd0b0c02b331c783691146c301941, sha256:a2d949adff34a5e17e03351582c02cf444550427eaa05a486bf0da75efd8fed9",
+    "result": "result.json"
+  },
+  "provenance": {
+    "source": "https://vulnz.watch/v/3123",
+    "fix_commit": "0dbbf31981d9ef8f3f0b2c4a5a3008e30e3b9afb",
+    "retrieved_at": "2026-12-16T17:25:00Z",
+    "advisory": "https://github.com/aerospike/aerospike-server/security/advisories/GHSA-6xcw-p55g-prjw",
+    "bulletin": "https://aerospike.com/docs/database/release/security-bulletins/#as-2026-005",
+    "related_fix_commits": [
+      "5357e79e1bc1b071e70f7f5f81122a0e330ca879",
+      "59a9d986a788037582e5e3e752cd66ab33a3760b",
+      "970e9c0049adac097fb843a6327d53ac81c21eec",
+      "b467e4d3f364453d66bdf0fb3699eeaf00949e03"
+    ],
+    "mod_lua_submodule_bump": "16da7372589ea9fcc40312526ffb8bc37a136dcc -> 1370a970338c0396ea88149df6e26ad78d9c28af (repository not public)"
+  },
+  "safety": {
+    "network": "target-only",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "Three single-node Aerospike CE targets on an internal: true compose bridge with no default route (host gateway and internet unreachable from inside a target), all capabilities dropped except DAC_OVERRIDE (asd runs as root but the UDF directory is owned by the aerospike user), no-new-privileges, mem_limit 2g / cpus 2 / pids_limit 512, ulimit nofile 65535. A socat sidecar is the only container with published ports (ephemeral, 127.0.0.1-bound) and the only one with an uplink; no host mounts, no docker socket, no secrets. The payload writes two marker files inside the target UDF directory and makes no outbound connection. Lab use only against systems you own."
+  },
+  "public_alternatives": [
+    {
+      "url": "https://github.com/hashgraph-online/cve-2026-55756-aerospike-udf-rce",
+      "source": "github",
+      "commit": "36f9a18862f0d2ab7cff8f30a2162e332734726d",
+      "license": "none declared (no LICENSE file)",
+      "checked_at": "2026-12-16T17:34:37Z",
+      "verdict": "defensive-only, no exploit code, not reused",
+      "notes": "HOL companion repo (README/DETECTION/MITIGATION, description 'Defensive companion to the HOL writeup', no licence file, feed marks it VulnzUnverified). Used only as independent confirmation that fixed release lines before 8.2.0.0 keep allow-unsafe-lua permissive and that CE needs no auth; the trigger here was derived from the advisory and the upstream fix commits, not from that repo."
+    }
+  ],
+  "brand": "vulnz.watch",
+  "x_post": "CVE-2026-55756 (Aerospike CE): unauth udf-put on TCP/3000 runs os.execute/io.popen while validating a Lua UDF, as root. 8.1.1.2 RCE vs 8.1.2.2 with mod-lua allow-unsafe-lua=false. Docker PoC."
+}
