@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-16T12:34:38.623627517Z",
+  "generated_at": "2026-12-16T12:53:27.881241772Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -187,6 +187,23 @@
       "verified_at": "2026-12-15T17:26:30Z",
       "vulnerable": "3.6.6 builtin config lacks safe.bareRepository: after the kustomize write breaks .git/HEAD, git fetch uses the work tree as a bare repo and executes remote.origin.uploadpack (sentinel created; fetch rc 128, 'couldn't find remote ref HEAD').",
       "fixed": "3.6.7 builtin config sets safe.bareRepository=explicit: git fetch refuses the implicit bare repo (rc 128, 'fatal: cannot use bare repository ... (safe.bareRepository is \\'explicit\\')') and no sentinel is created; benign syncs still exit 0.",
+      "visibility": "public"
+    },
+    {
+      "poc_id": "vulnz-6938",
+      "signal_id": 6938,
+      "signal_uid": "cve:CVE-2026-152952",
+      "revision": 1,
+      "status": "verified",
+      "path": "poc/vulnz-6938",
+      "path_commit": "5df204db639742abc0dcc91c12cbfaff60f76bc0",
+      "verified_commit": "5df204db639742abc0dcc91c12cbfaff60f76bc0",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/5df204db639742abc0dcc91c12cbfaff60f76bc0/poc/vulnz-6938",
+      "attestation": null,
+      "verifier": "verify.sh",
+      "verified_at": "2026-12-16T12:47:49Z",
+      "vulnerable": "0.24.0: attachment_id=att123/../../user/current -\u003e authenticated GET /rest/api/user/current; a cross-origin _links.download link is fetched with Basic auth and the payload is returned",
+      "fixed": "0.24.1: attachment_id rejected with 'Invalid attachment ID' and no request; cross-origin link refused with no request and no payload",
       "visibility": "public"
     },
     {
