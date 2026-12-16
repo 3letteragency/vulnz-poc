@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-5798",
+  "name": "Schmitech ORBIT /mcp authentication bypass via a spoofed Host header",
+  "signal_id": 5798,
+  "signal_uid": "cve:CVE-2026-152634",
+  "signal_url": "https://vulnz.watch/v/5798",
+  "signal_kind": "CVE",
+  "signal_primary_cve": "CVE-2026-152634",
+  "origin_signal_id": 5798,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "public_upgrade",
+    "reason": "ADHOC operator queue item for a published CVE with a vendor GHSA, a fix commit and a released fixed tag; no MULTI_BRANCH diff verdict is involved."
+  },
+  "revision": 1,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": "CVE-2026-152634",
+  "cves": [
+    "CVE-2026-152634"
+  ],
+  "product": {
+    "vendor": "schmitech",
+    "name": "ORBIT",
+    "vulnerable": [
+      "2.23.0"
+    ],
+    "fixed": [
+      "2.23.1"
+    ]
+  },
+  "bug_class": "authentication bypass by spoofing (CWE-290): the unauthenticated /mcp MCP mount is gated only by the client-controlled Host header",
+  "impact": {
+    "type": "a remote unauthenticated client that sends Host: localhost establishes an MCP session on /mcp, enumerates the tool catalogue and invokes tools; routes without their own credential check execute (with api_keys.enabled=false the chat tool returns the route result)",
+    "auth": "none - network access to the ORBIT port plus a spoofed Host header",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "ORBIT 2.23.0 vendored middleware: peer 203.0.113.7 with Host: localhost gets 200 + mcp-session-id on initialize, tools/list returns [chat, health], tools/call health returns {\"status\":\"ok\"}, and with api_keys.enabled=false tools/call chat returns \"echo: hi\"; Host: orbit.attacker.example is the only rejected variant (400)",
+    "fixed": "ORBIT 2.23.1: every remote-client variant (spoofed Host, real Host, X-Forwarded-For: 127.0.0.1, api_keys disabled) returns 403 Forbidden before the MCP handler; loopback clients and security.mcp.allowed_client_networks still get 200, and /v1/chat still enforces its API key (401 without, 200 with)",
+    "sanitizer": null,
+    "checked_at": "2026-12-16T12:00:52Z",
+    "verifier": "verify.sh",
+    "attestation": "evidence_digest sha256:c5799f68f1afa3727062ceedd8c8b680ae92cd931507363e77dd619f63e9bdf9 over the normalized vulnerable/fixed observations"
+  },
+  "artifact": {
+    "path": "poc/vulnz-5798",
+    "build": "docker build -t vulnz-5798-poc:local . (verify.sh builds and runs it with --network=none)",
+    "run": "./verify.sh",
+    "source_commit": "61e6b966430cfc8a2918962c1ba9a988c6e4ebfe",
+    "image": "vulnz-5798-poc:local",
+    "image_digest": null,
+    "result": "result.json"
+  },
+  "provenance": {
+    "source": "https://github.com/schmitech/orbit/security/advisories/GHSA-4jqg-h6hg-7wgv ; https://www.cve.org/CVERecord?id=CVE-2026-152634 ; vulnerable tag v2.23.0 b6fdff02b76cd0cac6fbf0d3be9e2ed6d546a8e5, fixed tag v2.23.1 61e6b966430cfc8a2918962c1ba9a988c6e4ebfe",
+    "fix_commit": "5fe85bc7729c7ab3e8786cd922a555561d8dc457",
+    "retrieved_at": "2026-12-16T11:40:00Z"
+  },
+  "safety": {
+    "network": "none",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "The probe is in-process: Starlette's TestClient drives the real ASGI stack with an explicitly supplied peer address, so the container opens no socket. The image runs with --network=none, all capabilities dropped, no-new-privileges and a 1 GB memory limit; no ports, volumes, host mounts or secrets."
+  },
+  "public_alternatives": [
+    {
+      "url": "https://github.com/schmitech/orbit/security/advisories/GHSA-4jqg-h6hg-7wgv",
+      "source": "github",
+      "license": "Apache-2.0",
+      "checked_at": "2026-12-16",
+      "verdict": "vendor advisory (no exploit code)",
+      "notes": "Describes the same Host-header bypass and the client-IP fix; no public PoC was linked from the CVE record."
+    },
+    {
+      "url": "https://github.com/schmitech/orbit/commit/5fe85bc7729c7ab3e8786cd922a555561d8dc457",
+      "source": "github",
+      "commit": "5fe85bc7729c7ab3e8786cd922a555561d8dc457",
+      "license": "Apache-2.0",
+      "checked_at": "2026-12-16",
+      "verdict": "upstream fix commit",
+      "notes": "Adds the client-IP restriction and keeps Host/Origin as the DNS-rebinding check; fix-mcp-host-validation.patch is this commit's server-side diff."
+    },
+    {
+      "url": "https://github.com/schmitech/orbit/blob/v2.23.1/server/tests/test_server/test_mcp_mount.py",
+      "source": "github",
+      "commit": "61e6b966430cfc8a2918962c1ba9a988c6e4ebfe",
+      "license": "Apache-2.0",
+      "checked_at": "2026-12-16",
+      "verdict": "upstream regression tests, not an exploit",
+      "notes": "TestMCPClientIpRestriction asserts remote peer + Host: localhost -> 403 on the fixed tree; this PoC uses the same TestClient(client=...) technique against both tags."
+    }
+  ],
+  "brand": "vulnz.watch",
+  "x_post": "ORBIT 2.23.0 (CVE-2026-152634): a remote client sending Host: localhost opens an unauthenticated MCP session on /mcp and calls tools; 2.23.1 checks the client IP and returns 403. In-process ASGI PoC, 200 vs 403."
+}

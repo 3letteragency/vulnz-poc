@@ -1,0 +1,364 @@
+{
+  "checked_at": "2026-12-16T12:00:52Z",
+  "checks": [
+    {
+      "name": "harness exited 0",
+      "observed": {
+        "rc": 0
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "initialize_status": 200,
+        "session": "established",
+        "session_id_issued": true
+      },
+      "name": "vulnerable 2.23.0: remote client spoofing Host: localhost establishes an unauthenticated MCP session",
+      "observed": {
+        "initialize_status": 200,
+        "session": "established",
+        "session_id_issued": true
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "tools_exposed": [
+          "chat",
+          "health"
+        ],
+        "tools_list_status": 200
+      },
+      "name": "vulnerable 2.23.0: MCP tool catalogue exposed to the remote client",
+      "observed": {
+        "tools_exposed": [
+          "chat",
+          "health"
+        ],
+        "tools_list_status": 200
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "tool_health_result": {
+          "status": "ok"
+        },
+        "tool_health_status": 200
+      },
+      "name": "vulnerable 2.23.0: MCP tool call executes server-side for the remote client",
+      "observed": {
+        "tool_health_result": {
+          "status": "ok"
+        },
+        "tool_health_status": 200
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "initialize_status": 400
+      },
+      "name": "vulnerable 2.23.0: Host header is the only gate (real hostname rejected with 400)",
+      "observed": {
+        "initialize_status": 400
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "initialize_status": 200
+      },
+      "name": "vulnerable 2.23.0: X-Forwarded-For spoof also accepted",
+      "observed": {
+        "initialize_status": 200
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "tool_chat_result": "echo: hi"
+      },
+      "name": "vulnerable 2.23.0: with api_keys disabled the remote client drives /v1/chat through MCP",
+      "observed": {
+        "tool_chat_result": "echo: hi"
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "body": "Forbidden",
+        "initialize_status": 403,
+        "session": "rejected"
+      },
+      "name": "fixed 2.23.1: remote client spoofing Host: localhost is rejected (403)",
+      "observed": {
+        "body": "Forbidden",
+        "initialize_status": 403,
+        "session": "rejected"
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "initialize_status": 403
+      },
+      "name": "fixed 2.23.1: remote client with real hostname is rejected (403)",
+      "observed": {
+        "initialize_status": 403
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "initialize_status": 403
+      },
+      "name": "fixed 2.23.1: remote client with X-Forwarded-For: 127.0.0.1 is rejected (403)",
+      "observed": {
+        "initialize_status": 403
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "initialize_status": 403
+      },
+      "name": "fixed 2.23.1: remote client with api_keys disabled is rejected (403)",
+      "observed": {
+        "initialize_status": 403
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "initialize_status": 200,
+        "tools_exposed": [
+          "chat",
+          "health"
+        ]
+      },
+      "name": "fixed 2.23.1: loopback MCP clients keep working",
+      "observed": {
+        "initialize_status": 200,
+        "tools_exposed": [
+          "chat",
+          "health"
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "initialize_status": 200
+      },
+      "name": "fixed 2.23.1: security.mcp.allowed_client_networks opt-in admits the remote client",
+      "observed": {
+        "initialize_status": 200
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "no_key": 401,
+        "with_key": 200
+      },
+      "name": "fixed 2.23.1: /v1/chat still requires its API key over plain HTTP",
+      "observed": {
+        "no_key": 401,
+        "with_key": 200
+      },
+      "status": "pass"
+    },
+    {
+      "expected": {
+        "match": true
+      },
+      "name": "normalized observations match expected/observations.json",
+      "observed": {
+        "match": true
+      },
+      "status": "pass"
+    },
+    {
+      "name": "evidence digest matches expected digest",
+      "observed": {
+        "expected": "sha256:c5799f68f1afa3727062ceedd8c8b680ae92cd931507363e77dd619f63e9bdf9",
+        "recomputed": "sha256:c5799f68f1afa3727062ceedd8c8b680ae92cd931507363e77dd619f63e9bdf9"
+      },
+      "status": "pass"
+    },
+    {
+      "name": "evidence digest covers the shipped observations",
+      "observed": {
+        "recomputed": "sha256:c5799f68f1afa3727062ceedd8c8b680ae92cd931507363e77dd619f63e9bdf9"
+      },
+      "status": "pass"
+    }
+  ],
+  "cve": "CVE-2026-152634",
+  "evidence_digest": "sha256:c5799f68f1afa3727062ceedd8c8b680ae92cd931507363e77dd619f63e9bdf9",
+  "fastmcp_version": "4.2.6",
+  "fixed": {
+    "loopback_client": {
+      "initialize_body": "",
+      "initialize_status": 200,
+      "session": "established",
+      "session_id_issued": true,
+      "tool_chat_result": "route_rejected_401",
+      "tool_chat_status": 200,
+      "tool_health_result": {
+        "status": "ok"
+      },
+      "tool_health_status": 200,
+      "tools_exposed": [
+        "chat",
+        "health"
+      ],
+      "tools_list_status": 200
+    },
+    "remote_api_keys_disabled_chat": {
+      "initialize_body": "Forbidden",
+      "initialize_status": 403,
+      "session": "rejected"
+    },
+    "remote_forwarded_for_spoof": {
+      "initialize_body": "Forbidden",
+      "initialize_status": 403,
+      "session": "rejected"
+    },
+    "remote_in_allowed_network": {
+      "initialize_body": "",
+      "initialize_status": 200,
+      "session": "established",
+      "session_id_issued": true,
+      "tool_chat_result": "route_rejected_401",
+      "tool_chat_status": 200,
+      "tool_health_result": {
+        "status": "ok"
+      },
+      "tool_health_status": 200,
+      "tools_exposed": [
+        "chat",
+        "health"
+      ],
+      "tools_list_status": 200
+    },
+    "remote_nonspoofed_host": {
+      "initialize_body": "Forbidden",
+      "initialize_status": 403,
+      "session": "rejected"
+    },
+    "remote_spoofed_host": {
+      "direct_chat_no_key_status": 401,
+      "direct_chat_with_key_body": "{\"reply\":\"echo: hi\"}",
+      "direct_chat_with_key_status": 200,
+      "initialize_body": "Forbidden",
+      "initialize_status": 403,
+      "session": "rejected"
+    },
+    "version": "v2.23.1"
+  },
+  "ghsa": "GHSA-4jqg-h6hg-7wgv",
+  "harness_rc": 0,
+  "pass": true,
+  "poc_id": "vulnz-5798",
+  "signal_id": 5798,
+  "verifier": "verify.sh",
+  "vulnerable": {
+    "loopback_client": {
+      "initialize_body": "",
+      "initialize_status": 200,
+      "session": "established",
+      "session_id_issued": true,
+      "tool_chat_result": "route_rejected_401",
+      "tool_chat_status": 200,
+      "tool_health_result": {
+        "status": "ok"
+      },
+      "tool_health_status": 200,
+      "tools_exposed": [
+        "chat",
+        "health"
+      ],
+      "tools_list_status": 200
+    },
+    "remote_api_keys_disabled_chat": {
+      "initialize_body": "",
+      "initialize_status": 200,
+      "session": "established",
+      "session_id_issued": true,
+      "tool_chat_result": "echo: hi",
+      "tool_chat_status": 200,
+      "tool_health_result": {
+        "status": "ok"
+      },
+      "tool_health_status": 200,
+      "tools_exposed": [
+        "chat",
+        "health"
+      ],
+      "tools_list_status": 200
+    },
+    "remote_forwarded_for_spoof": {
+      "initialize_body": "",
+      "initialize_status": 200,
+      "session": "established",
+      "session_id_issued": true,
+      "tool_chat_result": "route_rejected_401",
+      "tool_chat_status": 200,
+      "tool_health_result": {
+        "status": "ok"
+      },
+      "tool_health_status": 200,
+      "tools_exposed": [
+        "chat",
+        "health"
+      ],
+      "tools_list_status": 200
+    },
+    "remote_in_allowed_network": {
+      "initialize_body": "",
+      "initialize_status": 200,
+      "session": "established",
+      "session_id_issued": true,
+      "tool_chat_result": "route_rejected_401",
+      "tool_chat_status": 200,
+      "tool_health_result": {
+        "status": "ok"
+      },
+      "tool_health_status": 200,
+      "tools_exposed": [
+        "chat",
+        "health"
+      ],
+      "tools_list_status": 200
+    },
+    "remote_nonspoofed_host": {
+      "initialize_body": "Invalid Host header",
+      "initialize_status": 400,
+      "session": "rejected"
+    },
+    "remote_spoofed_host": {
+      "direct_chat_no_key_status": 401,
+      "direct_chat_with_key_body": "{\"reply\":\"echo: hi\"}",
+      "direct_chat_with_key_status": 200,
+      "initialize_body": "",
+      "initialize_status": 200,
+      "session": "established",
+      "session_id_issued": true,
+      "tool_chat_result": "route_rejected_401",
+      "tool_chat_status": 200,
+      "tool_health_result": {
+        "status": "ok"
+      },
+      "tool_health_status": 200,
+      "tools_exposed": [
+        "chat",
+        "health"
+      ],
+      "tools_list_status": 200
+    },
+    "version": "v2.23.0"
+  }
+}

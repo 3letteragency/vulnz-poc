@@ -1,0 +1,74 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-5798",
+  "signal_id": 5798,
+  "tier": "ADHOC",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 1,
+  "agent": "poc-agent-1",
+  "lease_until": "2026-12-16T16:02:24Z",
+  "updated_at": "2026-12-16T12:05:53Z",
+  "checkpoints": [
+    {
+      "step": "claimed",
+      "at": "2026-12-16T11:38:13Z",
+      "result": "ok",
+      "notes": "ADHOC operator queue item; no MULTI_BRANCH diff verdict applies"
+    },
+    {
+      "step": "source",
+      "at": "2026-12-16T11:41:00Z",
+      "result": "ok",
+      "notes": "verified CVE-2026-152634 against the CVE 5.2 record and the VulnCheck CNA text; upstream github.com/schmitech/orbit cloned, vulnerable tag v2.23.0 b6fdff02b76c, fix 5fe85bc7 in v2.23.1 61e6b966430c; vendored middleware/configurator/ip_utils at exact blobs (vendor/MANIFEST.json)"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-16T11:50:00Z",
+      "result": "ok",
+      "notes": "python:3.12-slim pin + requirements.lock (fastapi 0.168.1, fastmcp 4.2.6, httpx 0.28.1, mcp 2.3.0); both implementations import and mount FastMCP from the vendored trees"
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-16T11:52:00Z",
+      "result": "ok",
+      "notes": "v2.23.0: remote peer 203.0.113.7 + Host: localhost -\u003e initialize 200 with mcp-session-id, tools [chat, health], tools/call health -\u003e {\"status\":\"ok\"}, chat tool -\u003e echo: hi with api_keys disabled; Host: orbit.attacker.example -\u003e 400"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-16T11:53:00Z",
+      "result": "ok",
+      "notes": "v2.23.1: all remote variants 403 Forbidden; loopback and security.mcp.allowed_client_networks 203.0.113.0/24 -\u003e 200; /v1/chat still 401 without key, 200 with key"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T11:58:00Z",
+      "result": "ok",
+      "notes": "README.md, analysis.md, Dockerfile, docker-compose.yml, verify.sh, poc.py, requirements.lock, fix-mcp-host-validation.patch, vendor/, expected/, poc.json, x_post.txt"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T12:00:52Z",
+      "result": "ok",
+      "notes": "verify.sh 17/17 PASS (checked_at 2026-12-16T12:00:52Z, evidence_digest sha256:c5799f68...bdf9), reproduced with a clean-copy rerun producing the same digest; negative test (tampered expected digest) exits 1 and writes result.json with pass=false"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T12:02:24Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T12:02:45Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=e945642c1945 evidence_digest=sha256:c5799f68f1afa3727062ceedd8c8b680ae92cd931507363e77dd619f63e9bdf9 (shipped result.json preserved)"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-16T12:05:53Z",
+      "result": "ok",
+      "notes": "review approved; ready for publisher"
+    }
+  ]
+}

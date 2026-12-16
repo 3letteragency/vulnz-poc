@@ -1,0 +1,98 @@
+WARNING config.middleware_configurator: SelectiveGZipMiddleware not available - compression disabled: No module named 'server'
+WARNING config.middleware_configurator: ETagMiddleware not available - ETag caching disabled: No module named 'server'
+WARNING config.middleware_configurator: SECURITY WARNING: CORS is configured with wildcard origin ('*'). This is acceptable for development but MUST be restricted to specific origins in production.
+WARNING config.middleware_configurator: MetricsMiddleware not available - metrics collection disabled
+WARNING config.middleware_configurator: AdminIpAllowlistMiddleware not available - admin IP allowlisting disabled: No module named 'server'
+WARNING middleware.mcp_host_validation_middleware: Rejected /mcp request from disallowed client IP 203.0.113.7
+WARNING config.middleware_configurator: SelectiveGZipMiddleware not available - compression disabled: No module named 'server'
+WARNING config.middleware_configurator: ETagMiddleware not available - ETag caching disabled: No module named 'server'
+WARNING config.middleware_configurator: SECURITY WARNING: CORS is configured with wildcard origin ('*'). This is acceptable for development but MUST be restricted to specific origins in production.
+WARNING config.middleware_configurator: MetricsMiddleware not available - metrics collection disabled
+WARNING config.middleware_configurator: AdminIpAllowlistMiddleware not available - admin IP allowlisting disabled: No module named 'server'
+WARNING middleware.mcp_host_validation_middleware: Rejected /mcp request from disallowed client IP 203.0.113.7
+WARNING config.middleware_configurator: SelectiveGZipMiddleware not available - compression disabled: No module named 'server'
+WARNING config.middleware_configurator: ETagMiddleware not available - ETag caching disabled: No module named 'server'
+WARNING config.middleware_configurator: SECURITY WARNING: CORS is configured with wildcard origin ('*'). This is acceptable for development but MUST be restricted to specific origins in production.
+WARNING config.middleware_configurator: MetricsMiddleware not available - metrics collection disabled
+WARNING config.middleware_configurator: AdminIpAllowlistMiddleware not available - admin IP allowlisting disabled: No module named 'server'
+WARNING middleware.mcp_host_validation_middleware: Rejected /mcp request relayed without a verifiable client address (peer Address(host='203.0.113.7', port=5555))
+WARNING config.middleware_configurator: SelectiveGZipMiddleware not available - compression disabled: No module named 'server'
+WARNING config.middleware_configurator: ETagMiddleware not available - ETag caching disabled: No module named 'server'
+WARNING config.middleware_configurator: SECURITY WARNING: CORS is configured with wildcard origin ('*'). This is acceptable for development but MUST be restricted to specific origins in production.
+WARNING config.middleware_configurator: MetricsMiddleware not available - metrics collection disabled
+WARNING config.middleware_configurator: AdminIpAllowlistMiddleware not available - admin IP allowlisting disabled: No module named 'server'
+[12/16/26 11:58:46] Error calling tool 'chat'                                   
+WARNING config.middleware_configurator: SelectiveGZipMiddleware not available - compression disabled: No module named 'server'
+WARNING config.middleware_configurator: ETagMiddleware not available - ETag caching disabled: No module named 'server'
+WARNING config.middleware_configurator: SECURITY WARNING: CORS is configured with wildcard origin ('*'). This is acceptable for development but MUST be restricted to specific origins in production.
+WARNING config.middleware_configurator: MetricsMiddleware not available - metrics collection disabled
+WARNING config.middleware_configurator: AdminIpAllowlistMiddleware not available - admin IP allowlisting disabled: No module named 'server'
+                    Error calling tool 'chat'                                   
+WARNING config.middleware_configurator: SelectiveGZipMiddleware not available - compression disabled: No module named 'server'
+WARNING config.middleware_configurator: ETagMiddleware not available - ETag caching disabled: No module named 'server'
+WARNING config.middleware_configurator: SECURITY WARNING: CORS is configured with wildcard origin ('*'). This is acceptable for development but MUST be restricted to specific origins in production.
+WARNING config.middleware_configurator: MetricsMiddleware not available - metrics collection disabled
+WARNING config.middleware_configurator: AdminIpAllowlistMiddleware not available - admin IP allowlisting disabled: No module named 'server'
+WARNING middleware.mcp_host_validation_middleware: Rejected /mcp request from disallowed client IP 203.0.113.7
+{
+  "scenarios": {
+    "loopback_client": {
+      "initialize_body": "",
+      "initialize_status": 200,
+      "session": "established",
+      "session_id_issued": true,
+      "tool_chat_result": "route_rejected_401",
+      "tool_chat_status": 200,
+      "tool_health_result": {
+        "status": "ok"
+      },
+      "tool_health_status": 200,
+      "tools_exposed": [
+        "chat",
+        "health"
+      ],
+      "tools_list_status": 200
+    },
+    "remote_api_keys_disabled_chat": {
+      "initialize_body": "Forbidden",
+      "initialize_status": 403,
+      "session": "rejected"
+    },
+    "remote_forwarded_for_spoof": {
+      "initialize_body": "Forbidden",
+      "initialize_status": 403,
+      "session": "rejected"
+    },
+    "remote_in_allowed_network": {
+      "initialize_body": "",
+      "initialize_status": 200,
+      "session": "established",
+      "session_id_issued": true,
+      "tool_chat_result": "route_rejected_401",
+      "tool_chat_status": 200,
+      "tool_health_result": {
+        "status": "ok"
+      },
+      "tool_health_status": 200,
+      "tools_exposed": [
+        "chat",
+        "health"
+      ],
+      "tools_list_status": 200
+    },
+    "remote_nonspoofed_host": {
+      "initialize_body": "Forbidden",
+      "initialize_status": 403,
+      "session": "rejected"
+    },
+    "remote_spoofed_host": {
+      "direct_chat_no_key_status": 401,
+      "direct_chat_with_key_body": "{\"reply\":\"echo: hi\"}",
+      "direct_chat_with_key_status": 200,
+      "initialize_body": "Forbidden",
+      "initialize_status": 403,
+      "session": "rejected"
+    }
+  },
+  "version": "v2.23.1"
+}
