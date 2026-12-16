@@ -1,0 +1,417 @@
+From 5fe85bc7729c7ab3e8786cd922a555561d8dc457 Mon Sep 17 00:00:00 2001
+From: schmitech <remsy.schmilinsky@schmitech.ca>
+Date: Sat, 12 Dec 2026 09:49:59 -0500
+Subject: [PATCH] GHSA-4jqg-h6hg-7wgv restrict /mcp by client IP
+
+/mcp bypasses API-key auth and was guarded only by the client-controlled Host/Origin headers, so a remote caller sending `Host: localhost` could invoke every route exposed as an MCP tool.
+
+  - /mcp now requires a loopback client IP or one inside the new
+    security.mcp.allowed_client_networks; other clients get 403. Requests with forwarding headers are rejected unless a trusted proxy supplied a valid client address. Host/Origin checks remain for DNS rebinding.
+  - extract_ip: read X-Forwarded-For right to left, skipping
+    trusted_proxies; join repeated fields into one chain; resolve
+    all-trusted chains and malformed addresses to "unknown"; normalize IPv4-mapped addresses and CIDRs; serialize the parsed address.
+  - Run Uvicorn with proxy_headers=False so request.client is the socket peer; new ForwardedProtoMiddleware applies X-Forwarded-Proto from loopback/trusted proxies only (Secure cookies, SSO redirect URLs).
+  - Docs: nginx example blocks /mcp; documented allowed_client_networks and proxy-chain resolution.
+---
+ server/config/middleware_configurator.py      | 53 +++++++++--
+ server/inference_server.py                    |  6 ++
+ .../middleware/forwarded_proto_middleware.py  | 47 ++++++++++
+ .../mcp_host_validation_middleware.py         | 55 ++++++++++-
+ server/utils/ip_utils.py                      | 93 +++++++++++++++----
+ 5 files changed, 223 insertions(+), 31 deletions(-)
+ create mode 100644 server/middleware/forwarded_proto_middleware.py
+
+diff --git a/server/config/middleware_configurator.py b/server/config/middleware_configurator.py
+index a0ff9104..8490227c 100644
+--- a/server/config/middleware_configurator.py
++++ b/server/config/middleware_configurator.py
+@@ -136,10 +136,26 @@ class MiddlewareConfigurator:
+         # Configure admin-audit middleware (sees all admin/auth mutations)
+         MiddlewareConfigurator._configure_admin_audit_middleware(app, config)
+ 
+-        # Configure admin IP allowlist middleware (outermost — denies gated
+-        # requests before they reach audit logging or route logic)
++        # Configure admin IP allowlist middleware (denies gated requests
++        # before they reach audit logging or route logic)
+         MiddlewareConfigurator._configure_admin_ip_allowlist_middleware(app, config)
+ 
++        # Configure forwarded-proto middleware (outermost — sets the request
++        # scheme from trusted proxies before anything reads it)
++        MiddlewareConfigurator._configure_forwarded_proto_middleware(app, config)
++
++    @staticmethod
++    def _configure_forwarded_proto_middleware(app: FastAPI, config: dict[str, Any]) -> None:
++        """Honor X-Forwarded-Proto from trusted proxies (Uvicorn's own handling is off)."""
++        from middleware.forwarded_proto_middleware import ForwardedProtoMiddleware
++
++        rate_cfg = (config.get('security', {}) or {}).get('rate_limiting', {}) or {}
++        app.add_middleware(
++            ForwardedProtoMiddleware,
++            trust_proxy=rate_cfg.get('trust_proxy_headers', False),
++            trusted_proxies=rate_cfg.get('trusted_proxies', []),
++        )
++
+     @staticmethod
+     def _configure_admin_ip_allowlist_middleware(app: FastAPI, config: dict[str, Any]) -> None:
+         """
+@@ -263,12 +279,14 @@ class MiddlewareConfigurator:
+     @staticmethod
+     def _configure_mcp_host_validation_middleware(app: FastAPI, config: dict[str, Any]) -> None:
+         """
+-        Configure Host/Origin validation on the /mcp mount.
+-
+-        The /mcp mount (fastmcp) bypasses ORBIT's normal API-key auth, so this
+-        guards against DNS rebinding: always allows loopback hosts (localhost,
+-        127.0.0.1, ::1), plus any hostname from configured CORS origins for
+-        deployments that front /mcp with a real domain.
++        Configure client IP and Host/Origin validation on the /mcp mount.
++
++        The /mcp mount (fastmcp) bypasses ORBIT's normal API-key auth, so only
++        loopback clients, plus any in security.mcp.allowed_client_networks, may
++        reach it. On top of that, Host/Origin validation guards against DNS
++        rebinding: always allows loopback hosts (localhost, 127.0.0.1, ::1),
++        plus any hostname from configured CORS origins for deployments that
++        front /mcp with a real domain.
+         """
+         from middleware.mcp_host_validation_middleware import MCPHostValidationMiddleware
+ 
+@@ -282,8 +300,23 @@ class MiddlewareConfigurator:
+                 if host:
+                     allowed_hosts.append(host)
+ 
+-        app.add_middleware(MCPHostValidationMiddleware, allowed_hosts=allowed_hosts)
+-        _logger.info("MCP Host/Origin validation middleware configured (allowed hosts: localhost + %s)", allowed_hosts)
++        security_cfg = config.get('security', {}) or {}
++        allowed_client_networks = (security_cfg.get('mcp', {}) or {}).get('allowed_client_networks', []) or []
++        # Same proxy trust as the rate limiter and admin IP allowlist, so all
++        # three agree on who a request is from.
++        rate_cfg = security_cfg.get('rate_limiting', {}) or {}
++
++        app.add_middleware(
++            MCPHostValidationMiddleware,
++            allowed_hosts=allowed_hosts,
++            allowed_client_networks=allowed_client_networks,
++            trust_proxy=rate_cfg.get('trust_proxy_headers', False),
++            trusted_proxies=rate_cfg.get('trusted_proxies', []),
++        )
++        _logger.info(
++            "MCP access middleware configured (allowed client networks: loopback + %s; allowed hosts: localhost + %s)",
++            allowed_client_networks, allowed_hosts,
++        )
+ 
+     @staticmethod
+     def _configure_logging_middleware(app: FastAPI, config: dict[str, Any], logger: logging.Logger) -> None:
+diff --git a/server/inference_server.py b/server/inference_server.py
+index 77cc4005..fc834030 100644
+--- a/server/inference_server.py
++++ b/server/inference_server.py
+@@ -656,6 +656,12 @@ class InferenceServer:
+             "h11_max_incomplete_event_size": perf_config.get('h11_max_incomplete_event_size'),
+             "limit_concurrency": None,  # Don't limit concurrent connections
+             "backlog": 2048,  # Connection backlog
++            # Keep request.client as the real socket peer. Uvicorn would otherwise
++            # rewrite it from X-Forwarded-For for any peer in FORWARDED_ALLOW_IPS
++            # (127.0.0.1 by default), bypassing ORBIT's own proxy trust policy
++            # (security.rate_limiting.trust_proxy_headers / trusted_proxies),
++            # which IP-based controls such as the /mcp restriction rely on.
++            "proxy_headers": False,
+         }
+ 
+         if https_enabled:
+diff --git a/server/middleware/forwarded_proto_middleware.py b/server/middleware/forwarded_proto_middleware.py
+new file mode 100644
+index 00000000..6f352111
+--- /dev/null
++++ b/server/middleware/forwarded_proto_middleware.py
+@@ -0,0 +1,47 @@
++"""
++Applies X-Forwarded-Proto from trusted proxies to the request scheme.
++
++ORBIT's launcher runs Uvicorn with proxy_headers=False so request.client
++stays the real socket peer (see InferenceServer.run). That also turns off
++Uvicorn's X-Forwarded-Proto handling, which TLS-terminating proxies rely on
++for request.url.scheme / request.base_url (Secure admin cookies, SSO
++redirect URIs). This restores only the scheme, never the client address.
++
++Trusted peers are loopback (what Uvicorn trusted by default) plus
++security.rate_limiting.trusted_proxies when trust_proxy_headers is on.
++"""
++
++from __future__ import annotations
++
++from collections.abc import Iterable
++from typing import Any
++
++from starlette.types import ASGIApp, Receive, Scope, Send
++from utils.ip_utils import parse_ip, parse_trusted_networks
++
++_VALID_PROTOS = {"http", "https", "ws", "wss"}
++
++
++class ForwardedProtoMiddleware:
++    def __init__(self, app: ASGIApp, trust_proxy: bool = False, trusted_proxies: Iterable[str] | None = None):
++        self.app = app
++        self._trusted: list[Any] = parse_trusted_networks(list(trusted_proxies or [])) if trust_proxy else []
++
++    def _peer_is_trusted(self, scope: Scope) -> bool:
++        client = scope.get("client")
++        if not client:
++            return False
++        addr = parse_ip(client[0])
++        if addr is None:
++            return False
++        return addr.is_loopback or any(addr in net for net in self._trusted)
++
++    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
++        if scope["type"] in ("http", "websocket") and self._peer_is_trusted(scope):
++            for name, value in scope["headers"]:
++                if name == b"x-forwarded-proto":
++                    proto = value.decode("latin1").split(",")[-1].strip().lower()
++                    if proto in _VALID_PROTOS:
++                        scope["scheme"] = proto.replace("http", "ws") if scope["type"] == "websocket" else proto
++                    break
++        await self.app(scope, receive, send)
+diff --git a/server/middleware/mcp_host_validation_middleware.py b/server/middleware/mcp_host_validation_middleware.py
+index b6814fc9..a56d775f 100644
+--- a/server/middleware/mcp_host_validation_middleware.py
++++ b/server/middleware/mcp_host_validation_middleware.py
+@@ -1,11 +1,15 @@
+ import ipaddress
+-from typing import Optional
++import logging
+ from collections.abc import Iterable
++from typing import Any
+ from urllib.parse import urlparse
+ 
+ from starlette.middleware.base import BaseHTTPMiddleware
+ from starlette.requests import Request
+ from starlette.responses import PlainTextResponse
++from utils.ip_utils import extract_ip, parse_ip, parse_trusted_networks
++
++logger = logging.getLogger(__name__)
+ 
+ _LOCALHOST_NAMES = {"localhost", "127.0.0.1", "::1"}
+ 
+@@ -24,9 +28,35 @@ def _host_is_allowed(value: str, extra_hosts: set) -> bool:
+     return host in extra_hosts
+ 
+ 
++def _client_ip_is_allowed(ip: str, allowed_networks: list[Any]) -> bool:
++    if ip == "localhost":  # extract_ip's normalized form of any loopback address
++        return True
++    addr = parse_ip(ip)
++    if addr is None:
++        return False
++    return addr.is_loopback or any(addr in net for net in allowed_networks)
++
++
++_FORWARDING_HEADERS = ("x-forwarded-for", "x-real-ip", "forwarded")
++
++
+ class MCPHostValidationMiddleware(BaseHTTPMiddleware):
+     """
+-    Validates the Host/Origin headers on requests to the /mcp mount.
++    Restricts the /mcp mount by client IP and validates its Host/Origin headers.
++
++    The client IP check is the access control: only loopback callers, or
++    callers inside security.mcp.allowed_client_networks, may reach /mcp. The
++    Host header is client-controlled, so it can never stand in for this check
++    (GHSA-4jqg-h6hg-7wgv). The client IP is resolved the same way as the rate
++    limiter and admin IP allowlist, so proxy headers are honored only from
++    security.rate_limiting.trusted_proxies. A request that carries forwarding
++    headers is rejected unless a trusted proxy supplied a usable client address
++    in them: otherwise it was relayed by a proxy (often on loopback) whose
++    original caller cannot be verified, and the peer address would stand in
++    for that caller.
++
++    The Host/Origin check below is the DNS rebinding defence, which the IP
++    check alone cannot provide because a rebinding browser connects from loopback.
+ 
+     The /mcp mount bypasses ORBIT's normal API-key auth, so without this check
+     a malicious webpage could use DNS rebinding (pointing a public hostname at
+@@ -34,14 +64,33 @@ class MCPHostValidationMiddleware(BaseHTTPMiddleware):
+     browser. See: https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-w48q-cv73-mx4w
+     """
+ 
+-    def __init__(self, app, allowed_hosts: Optional[Iterable[str]] = None):
++    def __init__(
++        self,
++        app,
++        allowed_hosts: Iterable[str] | None = None,
++        allowed_client_networks: Iterable[str] | None = None,
++        trust_proxy: bool = False,
++        trusted_proxies: Iterable[str] | None = None,
++    ):
+         super().__init__(app)
+         self._extra_hosts = {h.split(":", 1)[0] for h in (allowed_hosts or []) if h and h != "*"}
++        self._allowed_networks = parse_trusted_networks(list(allowed_client_networks or []))
++        self._trust_proxy = trust_proxy
++        self._trusted_proxies = parse_trusted_networks(list(trusted_proxies or []))
+ 
+     async def dispatch(self, request: Request, call_next):
+         if not request.url.path.startswith("/mcp"):
+             return await call_next(request)
+ 
++        ip, ip_metadata = extract_ip(request, trust_proxy=self._trust_proxy, trusted_networks=self._trusted_proxies)
++        if any(h in request.headers for h in _FORWARDING_HEADERS) and ip_metadata["source"] != "proxy":
++            logger.warning("Rejected /mcp request relayed without a verifiable client address (peer %s)", request.client)
++            return PlainTextResponse("Forbidden", status_code=403)
++
++        if not _client_ip_is_allowed(ip, self._allowed_networks):
++            logger.warning("Rejected /mcp request from disallowed client IP %s", ip)
++            return PlainTextResponse("Forbidden", status_code=403)
++
+         if not _host_is_allowed(request.headers.get("host", ""), self._extra_hosts):
+             return PlainTextResponse("Invalid Host header", status_code=400)
+ 
+diff --git a/server/utils/ip_utils.py b/server/utils/ip_utils.py
+index d2e59bec..ce19651e 100644
+--- a/server/utils/ip_utils.py
++++ b/server/utils/ip_utils.py
+@@ -19,14 +19,47 @@ def _get_header(request: Request, name: str) -> Optional[str]:
+     return headers.get(name.title())
+ 
+ 
++def _get_forwarded_for(request: Request) -> str | None:
++    """Every X-Forwarded-For field, joined in wire order into one chain.
++
++    A proxy may append its own field rather than extend the caller's, so
++    reading only the first field would miss the trusted end of the chain.
++    """
++    getlist = getattr(request.headers, "getlist", None)
++    if getlist is None:  # plain mapping (e.g. tests' mock requests)
++        return _get_header(request, "x-forwarded-for")
++    fields = getlist("x-forwarded-for")
++    return ", ".join(fields) if fields else None
++
++
++def parse_ip(value: str | None) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
++    """Parse an IP, mapping IPv4-mapped IPv6 (::ffff:a.b.c.d) to IPv4; None if malformed.
++
++    Use for every trust/allow comparison, so an address matches the same
++    networks whichever form a dual-stack socket or proxy reported it in.
++    """
++    try:
++        addr = ipaddress.ip_address(value or "")
++    except ValueError:
++        return None
++    return getattr(addr, "ipv4_mapped", None) or addr
++
++
+ def parse_trusted_networks(proxies: list[str]) -> list[Any]:
+     """Parse IP/CIDR strings into network objects for proxy trust validation."""
+     networks = []
+     for proxy in proxies:
+         try:
+-            networks.append(ipaddress.ip_network(proxy, strict=False))
++            network = ipaddress.ip_network(proxy, strict=False)
+         except ValueError as e:
+             logger.warning(f"Invalid trusted proxy address '{proxy}': {e}")
++            continue
++        # Addresses are compared in IPv4 form (see parse_ip), so a CIDR inside
++        # ::ffff:0:0/96 must be too, or it would never match.
++        mapped = getattr(network.network_address, "ipv4_mapped", None)
++        if mapped is not None and network.prefixlen >= 96:
++            network = ipaddress.IPv4Network(f"{mapped}/{network.prefixlen - 96}")
++        networks.append(network)
+     return networks
+ 
+ 
+@@ -38,6 +71,25 @@ def is_local_ip(ip: str) -> bool:
+         return False
+ 
+ 
++def _client_from_forwarded_chain(chain: str, trusted_networks: list[Any]) -> str:
++    """Return the rightmost X-Forwarded-For entry that is not a trusted proxy.
++
++    Proxies append to the chain, so only the entries on the right were added by
++    infrastructure ORBIT trusts; anything to the left of the first untrusted
++    hop is caller-supplied and must not be believed. Returns "" (unresolved)
++    when every hop is trusted, since the leftmost entry may then be the
++    caller's own value too.
++    """
++    entries = [e.strip() for e in chain.split(",") if e.strip()]
++    for entry in reversed(entries):
++        addr = parse_ip(entry)
++        if addr is None:
++            return entry
++        if not any(addr in net for net in trusted_networks):
++            return entry
++    return ""
++
++
+ def extract_ip(
+     request: Request,
+     trust_proxy: bool = False,
+@@ -47,26 +99,31 @@ def extract_ip(
+ 
+     Proxy headers are only honored when trust_proxy=True and the direct
+     connection is from a configured trusted network. Empty trusted networks
+-    deny proxy headers by default to prevent IP spoofing.
++    deny proxy headers by default to prevent IP spoofing. X-Forwarded-For is
++    read from the right, skipping trusted proxies, so a value the caller
++    prepended is never taken as the client address.
+     """
+     direct_ip = request.client.host if request.client else None
+     trusted_networks = trusted_networks or []
+ 
+-    forwarded = _get_header(request, "x-forwarded-for")
++    forwarded = _get_forwarded_for(request)
+     real_ip = _get_header(request, "x-real-ip")
+     use_proxy_header = False
+     proxy_header_value = forwarded or real_ip
+     if proxy_header_value and trust_proxy and trusted_networks:
+-        try:
+-            addr = ipaddress.ip_address(direct_ip or "")
+-            use_proxy_header = any(addr in net for net in trusted_networks)
+-        except ValueError:
+-            pass
++        addr = parse_ip(direct_ip)
++        use_proxy_header = addr is not None and any(addr in net for net in trusted_networks)
+ 
+     if use_proxy_header:
+         raw = proxy_header_value
+-        clean = proxy_header_value.split(",")[0].strip()
++        if forwarded:
++            clean = _client_from_forwarded_chain(forwarded, trusted_networks)
++        else:
++            clean = real_ip.strip()
+         source = "proxy"
++        # Header values are caller-influenced: only a well-formed IP may be used.
++        if parse_ip(clean) is None:
++            clean = ""
+     else:
+         clean = direct_ip or "unknown"
+         raw = clean
+@@ -81,22 +138,22 @@ def extract_ip(
+             "originalValue": raw,
+         }
+ 
+-    if clean in ("::1", "::ffff:127.0.0.1", "127.0.0.1") or clean.startswith("::ffff:127."):
++    addr = parse_ip(clean)
++    if addr is not None and addr.is_loopback:
+         return "localhost", {
+             "address": "localhost",
+             "type": "local",
+             "isLocal": True,
+-            "source": "direct",
++            "source": source,
+             "originalValue": clean,
+         }
+ 
+-    if clean.startswith("::ffff:"):
+-        clean = clean[7:]
+-        ip_type = "ipv4"
+-    elif ":" in clean:
+-        ip_type = "ipv6"
+-    else:
+-        ip_type = "ipv4"
++    if addr is not None:
++        # Serialize the parsed address: mapped IPv6 in any notation becomes IPv4.
++        clean = str(addr)
++        ip_type = f"ipv{addr.version}"
++    else:  # non-IP socket peer (e.g. a test client name), passed through as-is
++        ip_type = "ipv6" if ":" in clean else "ipv4"
+ 
+     return clean, {
+         "address": clean,

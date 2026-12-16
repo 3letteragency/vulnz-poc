@@ -1,0 +1,17 @@
+services:
+  verify:
+    build: .
+    image: vulnz-5798-poc:local
+    network_mode: none
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 1g
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    # No ports, no volumes, no host mounts, no secrets. The probe is
+    # in-process: no socket is opened by the harness.

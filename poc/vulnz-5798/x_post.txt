@@ -1,0 +1,1 @@
+ORBIT 2.23.0 (CVE-2026-152634): a remote client sending Host: localhost opens an unauthenticated MCP session on /mcp and calls tools; 2.23.1 checks the client IP and returns 403. In-process ASGI PoC, 200 vs 403.

@@ -1,0 +1,161 @@
+{
+  "_note": "Normalized observations captured from the vulnerable (ORBIT v2.23.0) and fixed (v2.23.1) runs; verify.sh recomputes and compares.",
+  "fastmcp_version": "4.2.6",
+  "observations": {
+    "fixed": {
+      "loopback_client": {
+        "initialize_body": "",
+        "initialize_status": 200,
+        "session": "established",
+        "session_id_issued": true,
+        "tool_chat_result": "route_rejected_401",
+        "tool_chat_status": 200,
+        "tool_health_result": {
+          "status": "ok"
+        },
+        "tool_health_status": 200,
+        "tools_exposed": [
+          "chat",
+          "health"
+        ],
+        "tools_list_status": 200
+      },
+      "remote_api_keys_disabled_chat": {
+        "initialize_body": "Forbidden",
+        "initialize_status": 403,
+        "session": "rejected"
+      },
+      "remote_forwarded_for_spoof": {
+        "initialize_body": "Forbidden",
+        "initialize_status": 403,
+        "session": "rejected"
+      },
+      "remote_in_allowed_network": {
+        "initialize_body": "",
+        "initialize_status": 200,
+        "session": "established",
+        "session_id_issued": true,
+        "tool_chat_result": "route_rejected_401",
+        "tool_chat_status": 200,
+        "tool_health_result": {
+          "status": "ok"
+        },
+        "tool_health_status": 200,
+        "tools_exposed": [
+          "chat",
+          "health"
+        ],
+        "tools_list_status": 200
+      },
+      "remote_nonspoofed_host": {
+        "initialize_body": "Forbidden",
+        "initialize_status": 403,
+        "session": "rejected"
+      },
+      "remote_spoofed_host": {
+        "direct_chat_no_key_status": 401,
+        "direct_chat_with_key_body": "{\"reply\":\"echo: hi\"}",
+        "direct_chat_with_key_status": 200,
+        "initialize_body": "Forbidden",
+        "initialize_status": 403,
+        "session": "rejected"
+      }
+    },
+    "vulnerable": {
+      "loopback_client": {
+        "initialize_body": "",
+        "initialize_status": 200,
+        "session": "established",
+        "session_id_issued": true,
+        "tool_chat_result": "route_rejected_401",
+        "tool_chat_status": 200,
+        "tool_health_result": {
+          "status": "ok"
+        },
+        "tool_health_status": 200,
+        "tools_exposed": [
+          "chat",
+          "health"
+        ],
+        "tools_list_status": 200
+      },
+      "remote_api_keys_disabled_chat": {
+        "initialize_body": "",
+        "initialize_status": 200,
+        "session": "established",
+        "session_id_issued": true,
+        "tool_chat_result": "echo: hi",
+        "tool_chat_status": 200,
+        "tool_health_result": {
+          "status": "ok"
+        },
+        "tool_health_status": 200,
+        "tools_exposed": [
+          "chat",
+          "health"
+        ],
+        "tools_list_status": 200
+      },
+      "remote_forwarded_for_spoof": {
+        "initialize_body": "",
+        "initialize_status": 200,
+        "session": "established",
+        "session_id_issued": true,
+        "tool_chat_result": "route_rejected_401",
+        "tool_chat_status": 200,
+        "tool_health_result": {
+          "status": "ok"
+        },
+        "tool_health_status": 200,
+        "tools_exposed": [
+          "chat",
+          "health"
+        ],
+        "tools_list_status": 200
+      },
+      "remote_in_allowed_network": {
+        "initialize_body": "",
+        "initialize_status": 200,
+        "session": "established",
+        "session_id_issued": true,
+        "tool_chat_result": "route_rejected_401",
+        "tool_chat_status": 200,
+        "tool_health_result": {
+          "status": "ok"
+        },
+        "tool_health_status": 200,
+        "tools_exposed": [
+          "chat",
+          "health"
+        ],
+        "tools_list_status": 200
+      },
+      "remote_nonspoofed_host": {
+        "initialize_body": "Invalid Host header",
+        "initialize_status": 400,
+        "session": "rejected"
+      },
+      "remote_spoofed_host": {
+        "direct_chat_no_key_status": 401,
+        "direct_chat_with_key_body": "{\"reply\":\"echo: hi\"}",
+        "direct_chat_with_key_status": 200,
+        "initialize_body": "",
+        "initialize_status": 200,
+        "session": "established",
+        "session_id_issued": true,
+        "tool_chat_result": "route_rejected_401",
+        "tool_chat_status": 200,
+        "tool_health_result": {
+          "status": "ok"
+        },
+        "tool_health_status": 200,
+        "tools_exposed": [
+          "chat",
+          "health"
+        ],
+        "tools_list_status": 200
+      }
+    }
+  },
+  "sha256": "sha256:c5799f68f1afa3727062ceedd8c8b680ae92cd931507363e77dd619f63e9bdf9"
+}

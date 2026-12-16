@@ -1,0 +1,63 @@
+{
+  "upstream": "https://github.com/schmitech/orbit",
+  "fix_commit": "5fe85bc7729c7ab3e8786cd922a555561d8dc457",
+  "note": "Unmodified copies of the ORBIT sources exercised by poc.py; verify hashes with git cat-file blob <sha1>.",
+  "files": [
+    {
+      "path": "vendor/orbit-v2.23.0/config/middleware_configurator.py",
+      "source_path": "server/config/middleware_configurator.py",
+      "tag": "v2.23.0",
+      "tag_commit": "b6fdff02b76cd0cac6fbf0d3be9e2ed6d546a8e5",
+      "git_blob_sha1": "a0ff910455c78cba2f5abe20699a962cb222bff3",
+      "sha256": "ef4334695bc31ad0a9b6dce0c4f4bd37f25e101ea95db0bd725e39e4109bbd19"
+    },
+    {
+      "path": "vendor/orbit-v2.23.0/middleware/mcp_host_validation_middleware.py",
+      "source_path": "server/middleware/mcp_host_validation_middleware.py",
+      "tag": "v2.23.0",
+      "tag_commit": "b6fdff02b76cd0cac6fbf0d3be9e2ed6d546a8e5",
+      "git_blob_sha1": "b6814fc9503e5afa7bae87f64f93b34331f5e197",
+      "sha256": "4e7da09a90e7cde0436763feed55a3ae7db89bfa19eac4f63e856d297fd9ab7b"
+    },
+    {
+      "path": "vendor/orbit-v2.23.0/utils/ip_utils.py",
+      "source_path": "server/utils/ip_utils.py",
+      "tag": "v2.23.0",
+      "tag_commit": "b6fdff02b76cd0cac6fbf0d3be9e2ed6d546a8e5",
+      "git_blob_sha1": "d2e59bec35c4fe567480f8495b7bfc4271e975c4",
+      "sha256": "5014332156c1492a4eb35e347c9f90b080de69adbf189ee72f6292a42f0e823b"
+    },
+    {
+      "path": "vendor/orbit-v2.23.1/config/middleware_configurator.py",
+      "source_path": "server/config/middleware_configurator.py",
+      "tag": "v2.23.1",
+      "tag_commit": "61e6b966430cfc8a2918962c1ba9a988c6e4ebfe",
+      "git_blob_sha1": "8490227ce0816f2cf10775073015cfd131844716",
+      "sha256": "e9827a61eb59b4a76a45ffecf8f7272178d2b834f5c83d0d16cc3b9a3cf93be1"
+    },
+    {
+      "path": "vendor/orbit-v2.23.1/middleware/forwarded_proto_middleware.py",
+      "source_path": "server/middleware/forwarded_proto_middleware.py",
+      "tag": "v2.23.1",
+      "tag_commit": "61e6b966430cfc8a2918962c1ba9a988c6e4ebfe",
+      "git_blob_sha1": "6f352111ee62b3769d667f21c6f379e7db471208",
+      "sha256": "45223ee473d02cdbd6ee74f6bb4336ab28c5250daf14835dd87d1bd312b010a6"
+    },
+    {
+      "path": "vendor/orbit-v2.23.1/middleware/mcp_host_validation_middleware.py",
+      "source_path": "server/middleware/mcp_host_validation_middleware.py",
+      "tag": "v2.23.1",
+      "tag_commit": "61e6b966430cfc8a2918962c1ba9a988c6e4ebfe",
+      "git_blob_sha1": "a56d775fb7b12ea362b41443591104bf5f6a8164",
+      "sha256": "8fd02b4cd7333aa45cfee02841fd2ac6b14f472e96a0804f55cba047d6a6adfc"
+    },
+    {
+      "path": "vendor/orbit-v2.23.1/utils/ip_utils.py",
+      "source_path": "server/utils/ip_utils.py",
+      "tag": "v2.23.1",
+      "tag_commit": "61e6b966430cfc8a2918962c1ba9a988c6e4ebfe",
+      "git_blob_sha1": "ce19651e8e8f6df50e9ee75fee1f29e05f1bdf86",
+      "sha256": "90b5c0eeb78054530857b37e818ad171d08ec712073a72561316c16363f1bdcc"
+    }
+  ]
+}
