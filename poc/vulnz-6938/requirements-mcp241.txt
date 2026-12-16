@@ -1,0 +1,1 @@
+mcp-atlassian==0.24.1 --hash=sha256:a9adacc871c1d9d64c51213c4bd3d0d6385c4a727c4761ec88f326c83c3b48ac

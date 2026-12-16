@@ -1,0 +1,137 @@
+{
+  "checked_at": "2026-12-16T12:47:49Z",
+  "checks": [
+    {
+      "detail": "vulnerable rc=0, fixed rc=0",
+      "name": "vulnerable and fixed harness runs complete",
+      "status": "pass"
+    },
+    {
+      "detail": "0.24.0",
+      "name": "vulnerable release is 0.24.0",
+      "status": "pass"
+    },
+    {
+      "detail": "0.24.1",
+      "name": "fixed release is 0.24.1",
+      "status": "pass"
+    },
+    {
+      "detail": "[{\"path\": \"/rest/api/user/current\", \"authorization_expected\": true}]",
+      "name": "vulnerable: injected attachment_id reaches a different authenticated REST endpoint",
+      "status": "pass"
+    },
+    {
+      "detail": "requests=[] error_has_invalid_id=True",
+      "name": "fixed: injected attachment_id is rejected before any HTTP request",
+      "status": "pass"
+    },
+    {
+      "detail": "[{\"path\": \"/rest/api/content/att123\", \"authorization_expected\": true}]",
+      "name": "vulnerable: valid id is resolved on the Confluence origin",
+      "status": "pass"
+    },
+    {
+      "detail": "[{\"path\": \"/steal\", \"authorization_expected\": true}]",
+      "name": "vulnerable: cross-origin download link is fetched with the Confluence credential",
+      "status": "pass"
+    },
+    {
+      "detail": "kind=embedded data_matches=True",
+      "name": "vulnerable: the cross-origin payload is returned to the caller",
+      "status": "pass"
+    },
+    {
+      "detail": "[{\"path\": \"/rest/api/content/att123\", \"authorization_expected\": true}]",
+      "name": "fixed: a valid id still reaches the Confluence origin (regression control)",
+      "status": "pass"
+    },
+    {
+      "detail": "attacker_requests=[] kind=text",
+      "name": "fixed: cross-origin download link is refused and nothing is fetched",
+      "status": "pass"
+    },
+    {
+      "detail": "3b28ca3c824f8f8b3bae9f415963c585b739a9e58b88210cd0a0b7605d0119fb vs pinned 3b28ca3c824f8f8b3bae9f415963c585b739a9e58b88210cd0a0b7605d0119fb",
+      "name": "normalized observations match the pinned evidence digest",
+      "status": "pass"
+    },
+    {
+      "detail": "checked_at=2026-12-16T12:47:49Z",
+      "name": "result is fresh (not a reused earlier run)",
+      "status": "pass"
+    }
+  ],
+  "container_run_rc": 0,
+  "cve": "CVE-2026-152952",
+  "evidence_digest": "3b28ca3c824f8f8b3bae9f415963c585b739a9e58b88210cd0a0b7605d0119fb",
+  "fixed": {
+    "case_a": "attachment_id rejected with 'Invalid attachment ID'; no request",
+    "case_b": "_ensure_same_origin refuses the cross-origin link; no request, no payload"
+  },
+  "normalized_observations": {
+    "fixed": {
+      "case_a": {
+        "error_has_invalid_id": true,
+        "requests": [],
+        "result_kind": "text"
+      },
+      "case_b": {
+        "attacker_requests": [],
+        "confluence_requests": [
+          {
+            "authorization_expected": true,
+            "path": "/rest/api/content/att123"
+          }
+        ],
+        "embedded_data_matches": false,
+        "error_has_failed_download": true,
+        "result_kind": "text"
+      },
+      "version": "0.24.1"
+    },
+    "vulnerable": {
+      "case_a": {
+        "error_has_invalid_id": false,
+        "requests": [
+          {
+            "authorization_expected": true,
+            "path": "/rest/api/user/current"
+          }
+        ],
+        "result_kind": "text"
+      },
+      "case_b": {
+        "attacker_requests": [
+          {
+            "authorization_expected": true,
+            "path": "/steal"
+          }
+        ],
+        "confluence_requests": [
+          {
+            "authorization_expected": true,
+            "path": "/rest/api/content/att123"
+          }
+        ],
+        "embedded_data_matches": true,
+        "error_has_failed_download": false,
+        "result_kind": "embedded"
+      },
+      "version": "0.24.0"
+    }
+  },
+  "pass": true,
+  "poc_id": "vulnz-6938",
+  "product": {
+    "fixed": "0.24.1",
+    "name": "mcp-atlassian",
+    "vulnerable": "0.24.0"
+  },
+  "signal_id": 6938,
+  "verifier": "verify.sh",
+  "vulnerable": {
+    "case_a": "attachment_id=att123/../../user/current -> GET /rest/api/user/current with Basic auth",
+    "case_b": "_links.download to another origin -> GET /steal with Basic auth, payload returned"
+  }
+}
