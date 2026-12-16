@@ -1,0 +1,7 @@
+services:
+  poc:
+    build: .
+    image: vulnz-2425
+    network_mode: "none"
+    working_dir: /poc
+    command: ["./verify.sh"]

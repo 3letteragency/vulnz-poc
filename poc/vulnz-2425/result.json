@@ -1,0 +1,63 @@
+{
+  "poc_id": "vulnz-2425",
+  "cve": "CVE-2026-132226",
+  "verifier": "verify.sh",
+  "bug_class": "CWE-22 path traversal",
+  "source": {
+    "vulnerable": "kevoreilly/CAPEv2 5eead011d13d74cf0e8699967d36bf91e1a86db4",
+    "fixed": "kevoreilly/CAPEv2 3f6a2abff0eb7420f0bf78386208fe270fc16945"
+  },
+  "vulnerable": {
+    "opt_filename": "../../../modules/processing/cape_traversal_pwn.py",
+    "write_path": "$WORK/cuckoo/tmp/cape-external/third_party<RANDOM>/../../../modules/processing/cape_traversal_pwn.py",
+    "inside_cape_external": false,
+    "planted_module": "$WORK/cuckoo/modules/processing/cape_traversal_pwn.py",
+    "module_executed": true,
+    "marker": "CAPE-2425-RCE-EXECUTED"
+  },
+  "fixed": {
+    "opt_filename": "../../../modules/processing/cape_traversal_pwn.py",
+    "write_path": "$WORK/cuckoo/tmp/cape-external/third_party<RANDOM>/cape_traversal_pwn.py",
+    "inside_cape_external": true,
+    "planted_module": false,
+    "module_executed": false,
+    "marker": ""
+  },
+  "checks": [
+    {
+      "name": "vulnerable write escapes cape-external",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable plants module under modules/processing",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable loader executes planted module",
+      "status": "pass"
+    },
+    {
+      "name": "fixed write confined to cape-external",
+      "status": "pass"
+    },
+    {
+      "name": "fixed never plants module",
+      "status": "pass"
+    },
+    {
+      "name": "fixed loader never executes payload",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable harness exit 0",
+      "status": "pass"
+    },
+    {
+      "name": "fixed harness exit 0",
+      "status": "pass"
+    }
+  ],
+  "evidence_digest": "d8d70110fed168cc7693af6985e0a970ed052c38a00467aaaf458f015a967295",
+  "pass": true,
+  "verified_at": "2026-12-16T17:11:49Z"
+}
