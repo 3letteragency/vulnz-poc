@@ -1,0 +1,216 @@
+{
+  "checks": [
+    {
+      "detail": "1.86.0 -> ['1.86.0']",
+      "name": "vulnerable build is grpcio 1.86.0",
+      "status": "pass"
+    },
+    {
+      "detail": "1.86.1 -> ['1.86.1']",
+      "name": "fixed build is grpcio 1.86.1",
+      "status": "pass"
+    },
+    {
+      "detail": "{\"generic\": \"OK\", \"healthy\": true, \"registered\": \"OK\"}",
+      "name": "1.86.0 serves registered and generic RPCs before the trigger",
+      "status": "pass"
+    },
+    {
+      "detail": "{\"generic\": \"OK\", \"healthy\": true, \"registered\": \"OK\"}",
+      "name": "1.86.1 serves registered and generic RPCs before the trigger",
+      "status": "pass"
+    },
+    {
+      "detail": "{\"connected\": true, \"grpc_status\": \"1\", \"http_status\": \"200\", \"response_frame_types\": [\"SETTINGS\", \"WINDOW_UPDATE\", \"SETTINGS\", \"WINDOW_UPDATE\", \"PING\", \"HEADERS\", \"RST_STREAM\", \"GOAWAY\"]}",
+      "name": "1.86.0 raw non-UTF-8 :path request is cancelled and the connection is torn down",
+      "status": "pass"
+    },
+    {
+      "detail": "{\"connected\": true, \"grpc_status\": \"12\", \"http_status\": null, \"response_frame_types\": [\"SETTINGS\", \"WINDOW_UPDATE\", \"SETTINGS\", \"WINDOW_UPDATE\", \"PING\", \"HEADERS\"]}",
+      "name": "1.86.1 handles the same raw request as UNIMPLEMENTED",
+      "status": "pass"
+    },
+    {
+      "detail": "server_raw.log digest a01eedad836576fab648a4ec7882a45b6b23e8cc2a1b5f5e12fdcb1807e3949c",
+      "name": "1.86.0 raises UnicodeDecodeError in the serving loop",
+      "status": "pass"
+    },
+    {
+      "detail": "{\"generic\": \"RPC_ERROR:UNAVAILABLE\", \"healthy\": false, \"registered\": \"RPC_ERROR:UNAVAILABLE\"}",
+      "name": "1.86.0 stops accepting RPCs after the raw request",
+      "status": "pass"
+    },
+    {
+      "detail": "{\"malformed\": \"RPC_ERROR:CANCELLED\", \"post_generic\": \"RPC_ERROR:UNAVAILABLE\", \"post_registered\": \"RPC_ERROR:UNAVAILABLE\", \"server_healthy_after\": false}",
+      "name": "1.86.0 library-level trigger is cancelled and kills the server too",
+      "status": "pass"
+    },
+    {
+      "detail": "{\"health_post\": {\"generic\": \"OK\", \"healthy\": true, \"registered\": \"OK\"}, \"library_trigger\": {\"malformed\": \"RPC_ERROR:UNIMPLEMENTED\", \"post_generic\": \"OK\", \"post_registered\": \"OK\", \"server_healthy_after\": true}}",
+      "name": "1.86.1 keeps serving registered and generic RPCs after both triggers",
+      "status": "pass"
+    },
+    {
+      "detail": "server log digests {\"server_lib.log\": \"aa05f3c53ef11fb59bbb5fecdb9bd4e6a28988db196e6f7266298cf90fd4592c\", \"server_raw.log\": \"5fe34a65fe5efaeda15857cdd9e56128b56fad371b924626d54d28a20f70a440\"}",
+      "name": "1.86.1 logs no decode error",
+      "status": "pass"
+    },
+    {
+      "detail": "{\"after_cancel\": 2, \"after_stop\": 0, \"baseline\": 2, \"parked\": 3, \"state_released_while_core_armed\": true}",
+      "name": "1.86.0 releases the request-call RPCState while Core is still armed (UAF)",
+      "status": "pass"
+    },
+    {
+      "detail": "{\"after_cancel\": 3, \"after_stop\": 0, \"baseline\": 2, \"parked\": 3, \"state_released_while_core_armed\": false}",
+      "name": "1.86.1 keeps the request-call RPCState alive until Core completes it",
+      "status": "pass"
+    }
+  ],
+  "checks_passed": 13,
+  "checks_total": 13,
+  "cve": "CVE-2026-149818",
+  "evidence_digest": "sha256:c93bfe2f35c58fad181ae1509a9763b8dce6d5da7fadf4eddbb7e59e4f7ce022",
+  "observations": {
+    "fixed": {
+      "observations": {
+        "exit_codes": {
+          "attack": 0,
+          "health_post": 0,
+          "health_pre": 0,
+          "raw": 0,
+          "server_lib": 0,
+          "server_raw": 0,
+          "uaf": 0
+        },
+        "grpcio_version_requested": "1.86.1",
+        "grpcio_versions_observed": [
+          "1.86.1"
+        ],
+        "health_post": {
+          "generic": "OK",
+          "healthy": true,
+          "registered": "OK"
+        },
+        "health_pre": {
+          "generic": "OK",
+          "healthy": true,
+          "registered": "OK"
+        },
+        "library_trigger": {
+          "malformed": "RPC_ERROR:UNIMPLEMENTED",
+          "post_generic": "OK",
+          "post_registered": "OK",
+          "server_healthy_after": true
+        },
+        "log_digests": {
+          "server_lib.log": "aa05f3c53ef11fb59bbb5fecdb9bd4e6a28988db196e6f7266298cf90fd4592c",
+          "server_raw.log": "5fe34a65fe5efaeda15857cdd9e56128b56fad371b924626d54d28a20f70a440"
+        },
+        "logs": {
+          "lib_unicode_decode_error": false,
+          "raw_unicode_decode_error": false,
+          "raw_utf8_codec_error": false
+        },
+        "raw": {
+          "connected": true,
+          "grpc_status": "12",
+          "http_status": null,
+          "response_frame_types": [
+            "SETTINGS",
+            "WINDOW_UPDATE",
+            "SETTINGS",
+            "WINDOW_UPDATE",
+            "PING",
+            "HEADERS"
+          ]
+        },
+        "uaf": {
+          "after_cancel": 3,
+          "after_stop": 0,
+          "baseline": 2,
+          "parked": 3,
+          "state_released_while_core_armed": false
+        }
+      },
+      "version": "1.86.1"
+    },
+    "vulnerable": {
+      "observations": {
+        "exit_codes": {
+          "attack": 3,
+          "health_post": 3,
+          "health_pre": 0,
+          "raw": 0,
+          "server_lib": 0,
+          "server_raw": 0,
+          "uaf": 4
+        },
+        "grpcio_version_requested": "1.86.0",
+        "grpcio_versions_observed": [
+          "1.86.0"
+        ],
+        "health_post": {
+          "generic": "RPC_ERROR:UNAVAILABLE",
+          "healthy": false,
+          "registered": "RPC_ERROR:UNAVAILABLE"
+        },
+        "health_pre": {
+          "generic": "OK",
+          "healthy": true,
+          "registered": "OK"
+        },
+        "library_trigger": {
+          "malformed": "RPC_ERROR:CANCELLED",
+          "post_generic": "RPC_ERROR:UNAVAILABLE",
+          "post_registered": "RPC_ERROR:UNAVAILABLE",
+          "server_healthy_after": false
+        },
+        "log_digests": {
+          "server_lib.log": "cc77d9d116f4aba63daf8cac70f52f899c7d8706cf97c9b5d468ec932c5493ce",
+          "server_raw.log": "a01eedad836576fab648a4ec7882a45b6b23e8cc2a1b5f5e12fdcb1807e3949c"
+        },
+        "logs": {
+          "lib_unicode_decode_error": true,
+          "raw_unicode_decode_error": true,
+          "raw_utf8_codec_error": true
+        },
+        "raw": {
+          "connected": true,
+          "grpc_status": "1",
+          "http_status": "200",
+          "response_frame_types": [
+            "SETTINGS",
+            "WINDOW_UPDATE",
+            "SETTINGS",
+            "WINDOW_UPDATE",
+            "PING",
+            "HEADERS",
+            "RST_STREAM",
+            "GOAWAY"
+          ]
+        },
+        "uaf": {
+          "after_cancel": 2,
+          "after_stop": 0,
+          "baseline": 2,
+          "parked": 3,
+          "state_released_while_core_armed": true
+        }
+      },
+      "version": "1.86.0"
+    }
+  },
+  "pass": true,
+  "poc_id": "vulnz-8370",
+  "signal_id": 8370,
+  "signal_uid": "cve:CVE-2026-149818",
+  "target": {
+    "fix_commit": "2bed7b30629f078bd24d29658aef6d585d754b30",
+    "fix_pr": "https://github.com/grpc/grpc/pull/44251",
+    "fixed": "1.86.1",
+    "product": "grpcio / grpc.aio server",
+    "vulnerable": "1.86.0"
+  },
+  "verified_at": "2026-12-16T18:37:53Z",
+  "verifier": "verify.sh"
+}

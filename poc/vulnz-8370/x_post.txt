@@ -1,0 +1,1 @@
+grpcio 1.86.0 grpc.aio: one unauthenticated non-UTF-8 :path RPC halts RPC service and frees the request-call RPCState under Core's pointers. 1.86.1 replies UNIMPLEMENTED and keeps serving. CVE-2026-149818. Docker PoC.
