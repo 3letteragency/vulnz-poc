@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-16T17:17:46.88951185Z",
+  "generated_at": "2026-12-16T18:19:05.713726946Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -136,6 +136,23 @@
       "verified_at": "2026-12-16T12:30:00Z",
       "vulnerable": "v1.14.0: manifest advertises authRequired [privileged-auth], unauthenticated POST /api/tool/privileged_wait/invoke returns HTTP 200 {\"result\":\"\\\"Wait for 0s completed successfully.\\\"\"}",
       "fixed": "v1.14.0 + 00ce6356a5: same request returns HTTP 401 {\"status\":\"Unauthorized\",\"error\":\"tool invocation not authorized. Please make sure you specify correct auth headers\"}",
+      "visibility": "public"
+    },
+    {
+      "poc_id": "vulnz-3123",
+      "signal_id": 3123,
+      "signal_uid": "cve:CVE-2026-55756",
+      "revision": 1,
+      "status": "verified",
+      "path": "poc/vulnz-3123",
+      "path_commit": "f7085d05d0dbba6a7fc74ed6b7c0d474b070d5d9",
+      "verified_commit": "f7085d05d0dbba6a7fc74ed6b7c0d474b070d5d9",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/f7085d05d0dbba6a7fc74ed6b7c0d474b070d5d9/poc/vulnz-3123",
+      "attestation": null,
+      "verifier": "verify.sh (docker compose, three offline single-node targets behind a socat port sidecar, host python3 client)",
+      "verified_at": "2026-12-16T18:12:00Z",
+      "vulnerable": "8.1.1.2: unauthenticated udf-put returns ok and executes top-level os.execute/io.popen during validation; udf-get returns the command output 0 (uid=0/root); native.so upload accepted and registered",
+      "fixed": "8.1.2.2 + mod-lua { allow-unsafe-lua false }: udf-put fails validation with 'attempt to index a nil value (global io)' (error=compile_error), no marker file (error=not_found), native.so refused with error=unsafe_lua_disabled",
       "visibility": "public"
     },
     {
