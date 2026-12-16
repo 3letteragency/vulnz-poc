@@ -1,0 +1,72 @@
+{
+  "poc_id": "vulnz-2570",
+  "verifier": "verify.sh",
+  "cve": "CVE-2026-115487",
+  "target": {
+    "product": "genai-toolbox",
+    "vulnerable": "v1.14.0 (6b743efff8bf0541d0ec6b204084a6a7ce492adf)",
+    "fixed": "v1.14.0 + 00ce6356a539242ebb94729038efe960c7173387"
+  },
+  "observations": {
+    "vulnerable": {
+      "manifest_auth_required": [
+        "privileged-auth"
+      ],
+      "invoke_status": 200,
+      "invoke_body": "{\"result\":\"\\\"Wait for 0s completed successfully.\\\"\"}"
+    },
+    "fixed": {
+      "invoke_status": 401,
+      "invoke_body": "{\"status\":\"Unauthorized\",\"error\":\"tool invocation not authorized. Please make sure you specify correct auth headers\"}"
+    },
+    "control_public_tool": {
+      "vulnerable_status": 200,
+      "fixed_status": 200
+    }
+  },
+  "checks": [
+    {
+      "name": "manifest advertises authRequired for privileged tool",
+      "status": "pass",
+      "observed": [
+        "privileged-auth"
+      ]
+    },
+    {
+      "name": "vulnerable v1.14.0 executes authRequired tool without credentials",
+      "status": "pass",
+      "observed": {
+        "status": 200,
+        "body": "{\"result\":\"\\\"Wait for 0s completed successfully.\\\"\"}"
+      }
+    },
+    {
+      "name": "fixed build rejects unauthenticated invocation (HTTP 401)",
+      "status": "pass",
+      "observed": {
+        "status": 401,
+        "body": "{\"status\":\"Unauthorized\",\"error\":\"tool invocation not authorized. Please make sure you specify correct auth headers\"}"
+      }
+    },
+    {
+      "name": "control tool without authRequired works on both builds",
+      "status": "pass",
+      "observed": {
+        "vulnerable": {
+          "status": 200,
+          "body": "{\"result\":\"\\\"Wait for 0s completed successfully.\\\"\"}"
+        },
+        "fixed": {
+          "status": 200,
+          "body": "{\"result\":\"\\\"Wait for 0s completed successfully.\\\"\"}"
+        }
+      }
+    },
+    {
+      "name": "harness completed",
+      "status": "pass"
+    }
+  ],
+  "pass": true,
+  "test_rc": 0
+}

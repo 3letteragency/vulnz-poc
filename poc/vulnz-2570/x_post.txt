@@ -1,0 +1,1 @@
+Google MCP Toolbox (genai-toolbox) <=1.14.0: tools overriding Authorized() ignore authRequired, so unauthenticated callers run privileged tools (CVE-2026-115487). PoC: v1.14.0 HTTP 200 tool result vs v1.15.0-fix HTTP 401.
