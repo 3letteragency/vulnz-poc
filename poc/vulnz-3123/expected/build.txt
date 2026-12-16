@@ -1,0 +1,91 @@
+ Image vulnz-3123-target:8.1.2.2 Building 
+ Image vulnz-3123-target:8.1.2.2 Building 
+ Image vulnz-3123-target:8.1.1.2 Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.89kB done
+#1 DONE 0.0s
+
+#2 [fixed-stock internal] load build definition from Dockerfile
+#2 transferring dockerfile: 936B done
+#2 DONE 0.0s
+
+#3 [fixed internal] load metadata for docker.io/aerospike/aerospike-server:8.1.2.2@sha256:a2d949adff34a5e17e03351582c02cf444550427eaa05a486bf0da75efd8fed9
+#3 DONE 0.1s
+
+#4 [vulnerable internal] load metadata for docker.io/aerospike/aerospike-server:8.1.1.2@sha256:9fab3e95d4ebd2fd460f39b28fc9ab178abbd0b0c02b331c783691146c301941
+#4 DONE 0.1s
+
+#5 [fixed internal] load .dockerignore
+#5 transferring context: 2B done
+#5 DONE 0.0s
+
+#6 [vulnerable internal] load build context
+#6 transferring context: 949B 0.0s done
+#6 DONE 0.0s
+
+#7 [fixed-stock 1/2] FROM docker.io/aerospike/aerospike-server:8.1.2.2@sha256:a2d949adff34a5e17e03351582c02cf444550427eaa05a486bf0da75efd8fed9
+#7 resolve docker.io/aerospike/aerospike-server:8.1.2.2@sha256:a2d949adff34a5e17e03351582c02cf444550427eaa05a486bf0da75efd8fed9 0.0s done
+#7 DONE 0.1s
+
+#8 [vulnerable 1/2] FROM docker.io/aerospike/aerospike-server:8.1.1.2@sha256:9fab3e95d4ebd2fd460f39b28fc9ab178abbd0b0c02b331c783691146c301941
+#8 resolve docker.io/aerospike/aerospike-server:8.1.1.2@sha256:9fab3e95d4ebd2fd460f39b28fc9ab178abbd0b0c02b331c783691146c301941 0.1s done
+#8 CACHED
+
+#7 [fixed-stock 1/2] FROM docker.io/aerospike/aerospike-server:8.1.2.2@sha256:a2d949adff34a5e17e03351582c02cf444550427eaa05a486bf0da75efd8fed9
+#7 CACHED
+
+#9 [fixed 2/2] COPY target/aerospike-vulnerable.conf      target/aerospike-hardened.conf      target/aerospike-default-lua.conf      /etc/aerospike/
+#9 DONE 0.1s
+
+#10 [fixed-stock] exporting to image
+#10 ...
+
+#11 [vulnerable 2/2] COPY target/aerospike-vulnerable.conf      target/aerospike-hardened.conf      target/aerospike-default-lua.conf      /etc/aerospike/
+#11 DONE 0.1s
+
+#10 [fixed-stock] exporting to image
+#10 exporting layers
+#10 exporting layers 0.1s done
+#10 exporting manifest sha256:da1580f1605716791a9657794e881bd68701cdfad5bea2b097a0f97d31b63553 0.0s done
+#10 exporting config sha256:f97c7bc56563c425abac96195761d960decc723c3f3900db2748acb78cd80640 0.0s done
+#10 exporting attestation manifest sha256:141b546583d377d840d638c301d1fd81e5f7919c2a1d16577062d22dd3999ddf 0.1s done
+#10 exporting manifest list sha256:25c49a96f3cb50ea832b9fdb4192f7f208bc9c7c43864f115ec5db3e172f2d80
+#10 ...
+
+#12 [fixed] exporting to image
+#12 exporting layers 0.1s done
+#12 exporting manifest sha256:4556454e2dbf55f2612b2625dcc7e0d9c9efaf15aa4d9fd5f87ef175ab7fea82 0.0s done
+#12 exporting config sha256:ca0d6d15da7a7420d3678733de8e8fbd089c21c8930bec3fb3d5389e26c64026 0.0s done
+#12 exporting attestation manifest sha256:b582c384f079a8692b51ec40abd192129b7c6bb8457c3bc8f1fe5d7ac181f6fb 0.1s done
+#12 exporting manifest list sha256:4f9cc78b41c863cde84986598d60d850e837f2806ef6f461107e5493cccaee23 0.0s done
+#12 naming to docker.io/library/vulnz-3123-target:8.1.2.2 0.0s done
+#12 unpacking to docker.io/library/vulnz-3123-target:8.1.2.2 0.0s done
+#12 DONE 0.4s
+
+#13 [vulnerable] exporting to image
+#13 exporting layers 0.1s done
+#13 exporting manifest sha256:a6ed46b2c8e85827aabf6aba479181d744aa90c0a10f146659678cf43967a1c5 0.0s done
+#13 exporting config sha256:596e7926937749ad28c801b08004ecc5acf98d288214e5f4205440e56c658efa 0.0s done
+#13 exporting attestation manifest sha256:9bebb269ee7b67f380c1b4a4315d3f8a0d67c21ce4dc1b5c3c4957d972eab65e 0.1s done
+#13 exporting manifest list sha256:6df8ea9a619b4fb93db066e600a20f24467e3a579176f5ef15cd2d0490c1ee36 0.0s done
+#13 naming to docker.io/library/vulnz-3123-target:8.1.1.2 done
+#13 unpacking to docker.io/library/vulnz-3123-target:8.1.1.2 0.1s done
+#13 DONE 0.5s
+
+#10 [fixed-stock] exporting to image
+#10 exporting manifest list sha256:25c49a96f3cb50ea832b9fdb4192f7f208bc9c7c43864f115ec5db3e172f2d80 0.0s done
+#10 naming to docker.io/library/vulnz-3123-target:8.1.2.2 done
+#10 unpacking to docker.io/library/vulnz-3123-target:8.1.2.2 0.0s done
+#10 DONE 0.5s
+
+#14 [fixed] resolving provenance for metadata file
+#14 DONE 0.1s
+
+#15 [fixed-stock] resolving provenance for metadata file
+#15 DONE 0.1s
+
+#16 [vulnerable] resolving provenance for metadata file
+#16 DONE 0.0s
+ Image vulnz-3123-target:8.1.2.2 Built 
+ Image vulnz-3123-target:8.1.1.2 Built 
+ Image vulnz-3123-target:8.1.2.2 Built 

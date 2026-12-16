@@ -1,0 +1,1 @@
+CVE-2026-55756 (Aerospike CE): unauth udf-put on TCP/3000 runs os.execute/io.popen while validating a Lua UDF, as root. 8.1.1.2 RCE vs 8.1.2.2 with mod-lua allow-unsafe-lua=false. Docker PoC.

@@ -1,0 +1,97 @@
+{
+  "checks": [
+    {
+      "detail": "ok",
+      "name": "vulnerable 8.1.1.2 accepts the UDF (no auth)",
+      "status": "pass"
+    },
+    {
+      "detail": "udf-get rce_os_exec.lua -> '0'",
+      "name": "vulnerable 8.1.1.2 runs os.execute() during udf-put",
+      "status": "pass"
+    },
+    {
+      "detail": "udf-get rce_io_popen.lua -> '0'",
+      "name": "vulnerable 8.1.1.2 runs io.popen() during udf-put",
+      "status": "pass"
+    },
+    {
+      "detail": "ok",
+      "name": "vulnerable 8.1.1.2 stores a native .so blob",
+      "status": "pass"
+    },
+    {
+      "detail": "error=compile_error;file=poc.lua;line=2;message=YXR0ZW1wdCB0byBpbmRleCBhIG5pbCB2YWx1ZSAoZ2xvYmFsICdpbycp",
+      "name": "fixed 8.1.2.2 hardened config rejects os/io at validation",
+      "status": "pass"
+    },
+    {
+      "detail": "error=not_found",
+      "name": "fixed 8.1.2.2 hardened config writes no marker",
+      "status": "pass"
+    },
+    {
+      "detail": "error=unsafe_lua_disabled",
+      "name": "fixed 8.1.2.2 hardened config refuses native .so upload",
+      "status": "pass"
+    },
+    {
+      "detail": "udf-get rce_os_exec.lua -> '0' (allow-unsafe-lua defaults to true)",
+      "name": "caveat: 8.1.2.2 stock config still permits os.execute()",
+      "status": "pass"
+    }
+  ],
+  "cve": "CVE-2026-55756",
+  "evidence_digest": "sha256:bd5d186a8c3bbaff058a70ea8ac40511cc6e25693fa06d8bc01d496b8323196d",
+  "evidence_normalized": {
+    "fixed": {
+      "build": "8.1.2.2",
+      "native_so_put": "error=unsafe_lua_disabled",
+      "udf_get_os_exec": "error=not_found",
+      "udf_put": "error=compile_error;file=poc.lua;line=2;message=YXR0ZW1wdCB0byBpbmRleCBhIG5pbCB2YWx1ZSAoZ2xvYmFsICdpbycp"
+    },
+    "fixed_stock": {
+      "build": "8.1.2.2",
+      "os_exec_output": "0",
+      "udf_put": "ok"
+    },
+    "vulnerable": {
+      "build": "8.1.1.2",
+      "io_popen_output": "0",
+      "native_so_put": "ok",
+      "os_exec_output": "0",
+      "udf_put": "ok"
+    }
+  },
+  "fixed": {
+    "config": "mod-lua { allow-unsafe-lua false }",
+    "native_so_put": "error=unsafe_lua_disabled",
+    "rce": false,
+    "sandbox_enforced": true,
+    "udf_get_os_exec": "error=not_found",
+    "udf_put": "error=compile_error;file=poc.lua;line=2;message=YXR0ZW1wdCB0byBpbmRleCBhIG5pbCB2YWx1ZSAoZ2xvYmFsICdpbycp",
+    "udf_put_error": "attempt to index a nil value (global 'io')",
+    "version": "8.1.2.2"
+  },
+  "fixed_stock_config": {
+    "config": "default Lua policy: same config shape as the vulnerable target, no mod-lua stanza, allow-unsafe-lua unset (defaults to true)",
+    "os_exec_output": "0",
+    "rce": true,
+    "udf_put": "ok",
+    "version": "8.1.2.2"
+  },
+  "pass": true,
+  "poc_id": "vulnz-3123",
+  "protocol": "aerospike-info-v2 (TCP/3000, unauthenticated on CE)",
+  "verifier": "verify.sh",
+  "vulnerable": {
+    "command_executed_as": "uid=0(root) inside the asd container",
+    "config": "stock",
+    "io_popen_output": "0",
+    "native_so_put": "ok",
+    "os_exec_output": "0",
+    "rce": true,
+    "udf_put": "ok",
+    "version": "8.1.1.2"
+  }
+}

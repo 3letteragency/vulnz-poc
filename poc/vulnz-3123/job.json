@@ -1,0 +1,101 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-3123",
+  "signal_id": 3123,
+  "signal_uid": "cve:CVE-2026-55756",
+  "tier": "ADHOC",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 2,
+  "agent": "poc-agent-1",
+  "lease_until": "2026-12-16T22:15:00Z",
+  "updated_at": "2026-12-16T18:18:55Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-16T17:20:00Z",
+      "result": "ok",
+      "notes": "CVE-2026-55756 / GHSA-6xcw-p55g-prjw / AS-2026-005 read; fix commit 0dbbf31981d9ef8f3f0b2c4a5a3008e30e3b9afb analysed (cfg knob + udf_cask .lua allowlist + private mod-lua bump 16da737-\u003e1370a970); target images pinned aerospike/aerospike-server:8.1.1.2 (sha256:9fab3e95d4eb) and :8.1.2.2 (sha256:a2d949adff34)"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-16T17:24:00Z",
+      "result": "ok",
+      "notes": "single Dockerfile with BASE_IMAGE build arg; compose stack vulnerable(8.1.1.2 stock) + fixed(8.1.2.2 allow-unsafe-lua false) + fixed-stock(8.1.2.2 default Lua policy); isolated bridge, ephemeral loopback ports, ulimit nofile 65535"
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-16T17:26:00Z",
+      "result": "ok",
+      "notes": "8.1.1.2: unauth udf-put -\u003e ok; top-level os.execute/io.popen run during validation as uid 0; udf-get rce_os_exec.lua and rce_io_popen.lua both return 0; native.so accepted and registered"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-16T17:26:00Z",
+      "result": "ok",
+      "notes": "8.1.2.2 + mod-lua { allow-unsafe-lua false }: udf-put error=compile_error 'attempt to index a nil value (global io)' at poc.lua:2; udf-get error=not_found; native.so error=unsafe_lua_disabled. Caveat recorded: 8.1.2.2 default Lua policy still executes os.execute (allow-unsafe-lua defaults true, warning logged)"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T17:28:00Z",
+      "result": "ok",
+      "notes": "README, analysis, fix-aerospike-udf-sandbox.patch, poc.json (schema v1.1, x_post 191 chars), x_post.txt, expected/ evidence and job.json written (revision 1)"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T17:29:00Z",
+      "result": "ok",
+      "notes": "verify.sh rc=0, 8/8 checks pass, evidence_digest sha256:bd5d186a8c3bbaff058a70ea8ac40511cc6e25693fa06d8bc01d496b8323196d; reproduced from a clean copy with byte-identical result.json; negative control (vulnerable port pointed at the fixed node) exits 1"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T17:35:49Z",
+      "result": "fail",
+      "notes": "reviewer: changes_requested (vulnerability and delta independently corroborated; blockers: gate 4 compose hardening, gate 6 public_alternatives metadata, gate 7 expected/*.log ignored by .gitignore+publish.py and job step 'review' invalid). Daemon wrote step=review, normalized here to verify since 'review' is not a valid step."
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T18:11:00Z",
+      "result": "ok",
+      "notes": "review fixes: (1) expected evidence renamed vulnerable/fixed/fixed-stock/verify/build/up .log -\u003e .txt and verify.sh LOGDIR updated (client stderr now folded into verify.txt, no stray empty file); (2) compose hardened: internal: true poc-net with no default route, all caps dropped except DAC_OVERRIDE for asd, no-new-privileges, mem_limit 2g/cpus 2/pids_limit 512, socat sidecar is the only published/uplink container, images pinned by digest in Dockerfile+compose, third target uses target/aerospike-default-lua.conf (in-memory, no mod-lua stanza) instead of the device-backed stock conf; (3) poc.json public_alternatives gains source/commit/license/checked_at, safety.notes updated; (4) poc.py embeds evidence_normalized so the digest is recomputable from result.json (matrix and digest unchanged)"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T18:13:00Z",
+      "result": "ok",
+      "notes": "re-ran verify.sh after the hardening: rc=0, same 8/8 matrix, evidence_digest sha256:bd5d186a8c3bbaff058a70ea8ac40511cc6e25693fa06d8bc01d496b8323196d; egress from a target verified blocked ('Network is unreachable' to 172.17.0.1 and 1.1.1.1); result.json identical from a clean copy"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T18:15:00Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T18:15:28Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=c3b6af2a8569 evidence_digest=sha256:bd5d186a8c3bbaff058a70ea8ac40511cc6e25693fa06d8bc01d496b8323196d (shipped result.json preserved)"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-16T18:18:55Z",
+      "result": "ok",
+      "notes": "review approved; ready for publisher"
+    }
+  ],
+  "artifacts": {
+    "evidence_digest": "sha256:bd5d186a8c3bbaff058a70ea8ac40511cc6e25693fa06d8bc01d496b8323196d",
+    "logs": [
+      "expected/vulnerable.txt",
+      "expected/fixed.txt",
+      "expected/fixed-stock.txt",
+      "expected/verify.txt",
+      "expected/build.txt",
+      "expected/up.txt"
+    ],
+    "package": "poc/vulnz-3123",
+    "result": "result.json",
+    "verify": "verify.sh"
+  }
+}
