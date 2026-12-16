@@ -1,0 +1,74 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-2570",
+  "signal_id": 2570,
+  "signal_uid": "cve:CVE-2026-115487",
+  "tier": "ADHOC",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 1,
+  "agent": "poc-agent-1",
+  "lease_until": "2026-12-16T16:31:37Z",
+  "updated_at": "2026-12-16T12:34:28Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-16T12:20:00Z",
+      "result": "ok",
+      "notes": "pinned genai-toolbox v1.14.0 6b743efff8bf0541d0ec6b204084a6a7ce492adf; fix commit 00ce6356a539242ebb94729038efe960c7173387 (PR #4254, released v1.15.0); patch applies cleanly to v1.14.0"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-16T12:28:00Z",
+      "result": "ok",
+      "notes": "built toolbox-vuln (v1.14.0) and toolbox-fixed (v1.14.0 + patch) with CGO in golang:1.26-bookworm"
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-16T12:29:00Z",
+      "result": "ok",
+      "notes": "v1.14.0: manifest authRequired=[privileged-auth]; unauthenticated invoke -\u003e HTTP 200 \"Wait for 0s completed successfully.\""
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-16T12:29:00Z",
+      "result": "ok",
+      "notes": "v1.14.0+fix: unauthenticated invoke -\u003e HTTP 401 tool invocation not authorized; control public_wait still 200"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T12:30:00Z",
+      "result": "ok",
+      "notes": "README, analysis, Dockerfile, config, harness, fix patch, expected logs, poc.json, x_post"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T12:31:00Z",
+      "result": "ok",
+      "notes": "verify.sh exit 0, result.json pass=true (5/5 checks)"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T12:31:37Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T12:32:54Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=ee3620ac6938 (shipped result.json preserved)"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-16T12:34:28Z",
+      "result": "ok",
+      "notes": "review approved; ready for publisher"
+    }
+  ],
+  "artifacts": {
+    "package": "poc/vulnz-2570",
+    "result": "result.json",
+    "verify": "verify.sh"
+  }
+}

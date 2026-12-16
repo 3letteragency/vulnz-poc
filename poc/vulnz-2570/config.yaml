@@ -1,0 +1,24 @@
+authServices:
+  # Any verified-claims provider works; no request will carry credentials in
+  # this PoC. The Google provider initializes offline and simply yields no
+  # claims when the <name>_token header is absent.
+  privileged-auth:
+    type: google
+    clientId: "poc-client-id.apps.googleusercontent.com"
+
+tools:
+  # Privileged tool: authRequired is accepted and advertised in the manifest.
+  # In v1.14.0 wait.Tool.Authorized() returns true unconditionally, so this
+  # auth requirement is silently skipped.
+  privileged_wait:
+    type: wait
+    description: "Privileged maintenance operation (authRequired enforced)"
+    timeout: 10s
+    authRequired:
+      - privileged-auth
+
+  # Control: no authRequired, must stay callable on both builds.
+  public_wait:
+    type: wait
+    description: "Public read-only operation (no auth required)"
+    timeout: 10s

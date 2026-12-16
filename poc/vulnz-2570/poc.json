@@ -1,0 +1,78 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-2570",
+  "name": "Google MCP Toolbox tool authorization bypass",
+  "signal_id": 2570,
+  "signal_uid": "cve:CVE-2026-115487",
+  "signal_url": "https://vulnz.watch/v/2570",
+  "signal_kind": "CVE",
+  "signal_primary_cve": "CVE-2026-115487",
+  "origin_signal_id": 2570,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "high_crit_backfill",
+    "reason": "ADHOC operator override; CVSS 9.5 CVE-2026-115487 (CWE-306/CWE-862)"
+  },
+  "revision": 1,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": "CVE-2026-115487",
+  "cves": [
+    "CVE-2026-115487"
+  ],
+  "product": {
+    "vendor": "Google",
+    "name": "MCP Toolbox for Databases (genai-toolbox)",
+    "vulnerable": [
+      "0.26.0 through 1.14.0"
+    ],
+    "fixed": [
+      "1.15.0"
+    ]
+  },
+  "bug_class": "authentication bypass (CWE-306 missing authentication for critical function / CWE-862 missing authorization)",
+  "impact": {
+    "type": "unauthenticated invocation of tools configured with authRequired; privileged operations run with the server's downstream credentials",
+    "auth": "none",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "v1.14.0: manifest advertises authRequired [privileged-auth], unauthenticated POST /api/tool/privileged_wait/invoke returns HTTP 200 {\"result\":\"\\\"Wait for 0s completed successfully.\\\"\"}",
+    "fixed": "v1.14.0 + 00ce6356a5: same request returns HTTP 401 {\"status\":\"Unauthorized\",\"error\":\"tool invocation not authorized. Please make sure you specify correct auth headers\"}",
+    "sanitizer": null,
+    "checked_at": "2026-12-16T12:30:00Z",
+    "verifier": "verify.sh",
+    "attestation": null
+  },
+  "artifact": {
+    "path": "poc/vulnz-2570",
+    "build": "docker build -t vulnz-2570-poc:local .",
+    "run": "./verify.sh",
+    "source_commit": "6b743efff8bf0541d0ec6b204084a6a7ce492adf",
+    "image": "vulnz-2570-poc:local",
+    "image_digest": null,
+    "result": "result.json"
+  },
+  "provenance": {
+    "source": "https://vulnz.watch/v/2570",
+    "fix_commit": "00ce6356a539242ebb94729038efe960c7173387",
+    "retrieved_at": "2026-12-16T12:20:00Z"
+  },
+  "safety": {
+    "network": "none",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "Both toolbox binaries are built from the pinned public v1.14.0 tree; the fixed binary applies only upstream commit 00ce6356a5. Runtime uses --network=none, --cap-drop=ALL, no-new-privileges, and holds no credentials."
+  },
+  "public_alternatives": [
+    {
+      "url": "https://github.com/googleapis/genai-toolbox/pull/4254",
+      "verdict": "upstream fix",
+      "notes": "PR #4254 / commit 00ce6356a5 removes Authorized() from the Tool interface so the centralized authRequired check is always used; shipped as fix-tool-auth.patch."
+    }
+  ],
+  "brand": "vulnz.watch",
+  "x_post": "Google MCP Toolbox (genai-toolbox) <=1.14.0: tools overriding Authorized() ignore authRequired, so unauthenticated callers run privileged tools (CVE-2026-115487). PoC: v1.14.0 HTTP 200 tool result vs v1.15.0-fix HTTP 401."
+}

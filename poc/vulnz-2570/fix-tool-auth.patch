@@ -1,0 +1,786 @@
+From 00ce6356a539242ebb94729038efe960c7173387 Mon Sep 17 00:00:00 2001
+From: Wenxin Du <117315983+duwenxin99@users.noreply.github.com>
+Date: Mon, 12 Oct 2026 11:28:29 -0400
+Subject: [PATCH] fix(tools): remove `Authorized()` from Tool interface to
+ ensure centralized `authRequired` check (#4254)
+
+25 tools overrode `Tool.Authorized()` method to always return `true`.
+On those tools, a configured `authRequired` was accepted and shown in
+the tool manifest, but not enforced.
+This PR removes the `Tool.Authorized()` method from the Tool interface
+entirely to centralize the auth enforcement.
+---
+ DEVELOPER.md                                  |  2 +-
+ GEMINI.md                                     |  4 +--
+ internal/server/api.go                        |  2 +-
+ internal/server/mcp/v20241105/method.go       |  2 +-
+ internal/server/mcp/v20250326/method.go       |  2 +-
+ internal/server/mcp/v20250618/method.go       |  2 +-
+ internal/server/mcp/v20251125/method.go       |  2 +-
+ internal/server/mcp/v20260728/method.go       |  2 +-
+ internal/server/mcp_test.go                   | 15 +++++++++++
+ internal/testutils/mocks.go                   | 27 ++++++++++---------
+ .../alloydbcreatecluster.go                   |  5 ----
+ .../alloydbcreateinstance.go                  |  5 ----
+ .../alloydbcreateuser/alloydbcreateuser.go    |  5 ----
+ .../alloydbgetcluster/alloydbgetcluster.go    |  5 ----
+ .../alloydbgetinstance/alloydbgetinstance.go  |  5 ----
+ .../alloydb/alloydbgetuser/alloydbgetuser.go  |  5 ----
+ .../alloydblistclusters.go                    |  5 ----
+ .../alloydblistinstances.go                   |  5 ----
+ .../alloydblistusers/alloydblistusers.go      |  5 ----
+ .../alloydbwaitforoperation.go                |  5 ----
+ .../clickhousesql/clickhousesql_test.go       |  2 +-
+ .../tools/cloudmonitoring/cloudmonitoring.go  |  6 -----
+ .../cloudsqlcloneinstance.go                  |  5 ----
+ .../cloudsqlcreatebackup.go                   |  5 ----
+ .../cloudsqlcreatedatabase.go                 |  5 ----
+ .../cloudsqlcreateusers.go                    |  5 ----
+ .../cloudsqlgetinstances.go                   |  5 ----
+ .../cloudsqllistdatabases.go                  |  5 ----
+ .../cloudsqllistinstances.go                  |  5 ----
+ .../cloudsqlrestorebackup.go                  |  5 ----
+ .../cloudsqlwaitforoperation.go               |  5 ----
+ .../cloudsqlmssqlcreateinstance.go            |  6 -----
+ .../cloudsqlmysqlcreateinstance.go            |  6 -----
+ .../cloudsqlpgcreateinstances.go              |  5 ----
+ .../cloudsqlpgupgradeprecheck.go              |  5 ----
+ .../firestoreupdatedocument_test.go           |  2 +-
+ internal/tools/tools.go                       |  5 ----
+ internal/tools/tools_test.go                  |  6 ++---
+ internal/tools/utility/wait/wait.go           |  4 ---
+ .../cloud_sql_pg_upgrade_precheck_test.go     |  3 ---
+ 40 files changed, 44 insertions(+), 161 deletions(-)
+
+diff --git a/DEVELOPER.md b/DEVELOPER.md
+index de575b230a..88b287c8a1 100644
+--- a/DEVELOPER.md
++++ b/DEVELOPER.md
+@@ -256,7 +256,7 @@ Remember to keep your PRs small. For example, if you are contributing a new Sour
+   [`tools.BaseTool[Config]`](https://github.com/googleapis/mcp-toolbox/blob/main/internal/tools/tools.go)**.
+   `BaseTool` provides default implementations of most of the `Tool` interface —
+   `GetName`, `GetDescription`, `GetAuthRequired`, `GetScopesRequired`,
+-  `GetAnnotations`, `Manifest`, `GetParameters`, `Authorized`,
++  `GetAnnotations`, `Manifest`, `GetParameters`,
+   `RequiresClientAuthorization`, `GetAuthTokenHeaderName`, and `EmbedParams`.
+   **Do not re-declare these** — eliminating that boilerplate is the entire point
+   of embedding `BaseTool`.
+diff --git a/GEMINI.md b/GEMINI.md
+index 5c28582e4e..3e4ea010eb 100644
+--- a/GEMINI.md
++++ b/GEMINI.md
+@@ -160,7 +160,7 @@ Before proposing or making a change, check it for the vulnerability classes most
+ -   **SQL/query injection:** Never build a query by concatenating or `fmt.Sprintf`-ing a user-supplied tool parameter into a query string. Bind parameters using the source's parameterized-query API instead.
+ -   **Credentials and secrets:** Never log, hardcode, or echo back a credential, API key, connection string, or token. Read secrets from config/environment, not from tool parameters.
+ -   **Path/command injection:** Treat any user-supplied string used to build a file path or a shell/subprocess argument as untrusted; validate or reject it rather than passing it through unchecked.
+--   **Auth bypass:** A new or modified tool must still go through `BaseTool`'s `Authorized`/`authRequired`/`scopesRequired` handling — do not add a code path that skips it.
++-   **Auth bypass:** The server enforces each tool's `authRequired`/`scopesRequired` (read via `GetAuthRequired`/`GetScopesRequired`) for every invocation. Do not override these getters or add a code path that skips the checks.
+ 
+ If a change touches a `source` or `tool` implementation, call out the relevant point(s) above explicitly in the PR description rather than leaving them implicit.
+ 
+@@ -180,7 +180,7 @@ If a change touches a `source` or `tool` implementation, call out the relevant p
+ 
+ 1.  Create a new directory: `internal/tools/<newdb>/<toolname>`.
+ 2.  Define a `Config` struct that **embeds `tools.ConfigBase`** (with `yaml:",inline"`). This supplies the shared `name`, `description`, `authRequired`, `scopesRequired`, and `annotations` fields and the applicable getters — add only tool-specific fields and do not redeclare the shared ones.
+-3.  Define a `Tool` struct that **embeds `tools.BaseTool[Config]`**. Do *not* re-declare the boilerplate `Tool` methods (`GetName`, `GetDescription`, `Manifest`, `GetParameters`, `Authorized`, `RequiresClientAuthorization`, `GetAuthTokenHeaderName`, `EmbedParams`, etc.) — they are inherited from `BaseTool`.
++3.  Define a `Tool` struct that **embeds `tools.BaseTool[Config]`**. Do *not* re-declare the boilerplate `Tool` methods (`GetName`, `GetDescription`, `Manifest`, `GetParameters`, `RequiresClientAuthorization`, `GetAuthTokenHeaderName`, `EmbedParams`, etc.) — they are inherited from `BaseTool`.
+ 4.  Implement `ToolConfig` interface (`ToolConfigType`, `Initialize`). In `Initialize`, construct the tool via `tools.NewBaseTool(cfg, annotations, manifest, staticParameters)`.
+ 5.  Implement only the methods `BaseTool` does not provide: `Invoke` and `ToConfig`. Override an inherited method (e.g. `EmbedParams`, `RequiresClientAuthorization`, `GetAuthTokenHeaderName`) **only** when the tool's behavior differs from the default.
+ 6.  Implement `init()` to register the tool.
+diff --git a/internal/server/api.go b/internal/server/api.go
+index 0b95cf81d3..54b145dd5b 100644
+--- a/internal/server/api.go
++++ b/internal/server/api.go
+@@ -236,7 +236,7 @@ func toolInvokeHandler(s *Server, w http.ResponseWriter, r *http.Request) {
+ 	}
+ 
+ 	// Check if any of the specified auth services is verified
+-	isAuthorized := tool.Authorized(verifiedAuthServices)
++	isAuthorized := tools.IsAuthorized(tool.GetAuthRequired(), verifiedAuthServices)
+ 	if !isAuthorized {
+ 		err = fmt.Errorf("tool invocation not authorized. Please make sure you specify correct auth headers")
+ 		s.logger.DebugContext(ctx, err.Error())
+diff --git a/internal/server/mcp/v20241105/method.go b/internal/server/mcp/v20241105/method.go
+index 96fc735602..6a3c699e16 100644
+--- a/internal/server/mcp/v20241105/method.go
++++ b/internal/server/mcp/v20241105/method.go
+@@ -297,7 +297,7 @@ func toolsCallHandler(ctx context.Context, id jsonrpc.RequestId, g group.Group,
+ 	}
+ 
+ 	// Check if any of the specified auth services is verified
+-	isAuthorized := tool.Authorized(verifiedAuthServices)
++	isAuthorized := tools.IsAuthorized(tool.GetAuthRequired(), verifiedAuthServices)
+ 	if !isAuthorized {
+ 		err = util.NewClientServerError(
+ 			"unauthorized Tool call: Please make sure you specify correct auth headers",
+diff --git a/internal/server/mcp/v20250326/method.go b/internal/server/mcp/v20250326/method.go
+index ce319a2da7..8e1f7935c1 100644
+--- a/internal/server/mcp/v20250326/method.go
++++ b/internal/server/mcp/v20250326/method.go
+@@ -297,7 +297,7 @@ func toolsCallHandler(ctx context.Context, id jsonrpc.RequestId, g group.Group,
+ 	}
+ 
+ 	// Check if any of the specified auth services is verified
+-	isAuthorized := tool.Authorized(verifiedAuthServices)
++	isAuthorized := tools.IsAuthorized(tool.GetAuthRequired(), verifiedAuthServices)
+ 	if !isAuthorized {
+ 		err = util.NewClientServerError(
+ 			"unauthorized Tool call: Please make sure you specify correct auth headers",
+diff --git a/internal/server/mcp/v20250618/method.go b/internal/server/mcp/v20250618/method.go
+index 7f38268855..3670791674 100644
+--- a/internal/server/mcp/v20250618/method.go
++++ b/internal/server/mcp/v20250618/method.go
+@@ -300,7 +300,7 @@ func toolsCallHandler(ctx context.Context, id jsonrpc.RequestId, g group.Group,
+ 	}
+ 
+ 	// Check if any of the specified auth services is verified
+-	isAuthorized := tool.Authorized(verifiedAuthServices)
++	isAuthorized := tools.IsAuthorized(tool.GetAuthRequired(), verifiedAuthServices)
+ 	if !isAuthorized {
+ 		err = util.NewClientServerError(
+ 			"unauthorized Tool call: Please make sure you specify correct auth headers",
+diff --git a/internal/server/mcp/v20251125/method.go b/internal/server/mcp/v20251125/method.go
+index 8f44313c8e..28f00c28d5 100644
+--- a/internal/server/mcp/v20251125/method.go
++++ b/internal/server/mcp/v20251125/method.go
+@@ -300,7 +300,7 @@ func toolsCallHandler(ctx context.Context, id jsonrpc.RequestId, g group.Group,
+ 	}
+ 
+ 	// Check if any of the specified auth services is verified
+-	isAuthorized := tool.Authorized(verifiedAuthServices)
++	isAuthorized := tools.IsAuthorized(tool.GetAuthRequired(), verifiedAuthServices)
+ 	if !isAuthorized {
+ 		err = util.NewClientServerError(
+ 			"unauthorized Tool call: Please make sure you specify correct auth headers",
+diff --git a/internal/server/mcp/v20260728/method.go b/internal/server/mcp/v20260728/method.go
+index 50468d4f6f..f582cf3f47 100644
+--- a/internal/server/mcp/v20260728/method.go
++++ b/internal/server/mcp/v20260728/method.go
+@@ -473,7 +473,7 @@ func toolsCallHandler(ctx context.Context, id jsonrpc.RequestId, g group.Group,
+ 	}
+ 
+ 	// Check if any of the specified auth services is verified
+-	isAuthorized := tool.Authorized(verifiedAuthServices)
++	isAuthorized := tools.IsAuthorized(tool.GetAuthRequired(), verifiedAuthServices)
+ 	if !isAuthorized {
+ 		err = util.NewClientServerError(
+ 			"unauthorized Tool call: Please make sure you specify correct auth headers",
+diff --git a/internal/server/mcp_test.go b/internal/server/mcp_test.go
+index 4a451c8464..e185e634d3 100644
+--- a/internal/server/mcp_test.go
++++ b/internal/server/mcp_test.go
+@@ -188,6 +188,9 @@ func TestMcpEndpointWithoutInitialized(t *testing.T) {
+ 						map[string]any{
+ 							"name":        "unauthorized_tool",
+ 							"inputSchema": basicInputSchema,
++							"_meta": map[string]any{
++								"toolbox/authInvoke": []any{"mock-auth-service"},
++							},
+ 						},
+ 						map[string]any{
+ 							"name":        "require_client_auth_tool",
+@@ -689,6 +692,9 @@ func TestMcpEndpoint(t *testing.T) {
+ 						map[string]any{
+ 							"name":        "unauthorized_tool",
+ 							"inputSchema": basicInputSchema,
++							"_meta": map[string]any{
++								"com.google.cloud/authInvoke": []any{"mock-auth-service"},
++							},
+ 						},
+ 						map[string]any{
+ 							"name":        "require_client_auth_tool",
+@@ -857,6 +863,9 @@ func TestMcpEndpoint(t *testing.T) {
+ 						map[string]any{
+ 							"name":        "unauthorized_tool",
+ 							"inputSchema": basicInputSchema,
++							"_meta": map[string]any{
++								"com.google.cloud/authInvoke": []any{"mock-auth-service"},
++							},
+ 						},
+ 						map[string]any{
+ 							"name":        "require_client_auth_tool",
+@@ -1094,6 +1103,9 @@ func TestMcpEndpoint(t *testing.T) {
+ 								map[string]any{
+ 									"name":        "unauthorized_tool",
+ 									"inputSchema": basicInputSchema,
++									"_meta": map[string]any{
++										"toolbox/authInvoke": []any{"mock-auth-service"},
++									},
+ 								},
+ 								map[string]any{
+ 									"name":        "require_client_auth_tool",
+@@ -1425,6 +1437,9 @@ func TestMcpEndpoint(t *testing.T) {
+ 								map[string]any{
+ 									"name":        "unauthorized_tool",
+ 									"inputSchema": basicInputSchema,
++									"_meta": map[string]any{
++										"toolbox/authInvoke": []any{"mock-auth-service"},
++									},
+ 								},
+ 								map[string]any{
+ 									"name":        "require_client_auth_tool",
+diff --git a/internal/testutils/mocks.go b/internal/testutils/mocks.go
+index 4e2ae1bc73..beff37070f 100644
+--- a/internal/testutils/mocks.go
++++ b/internal/testutils/mocks.go
+@@ -97,19 +97,28 @@ var _ tools.ToolConfig = MockToolConfig{}
+ // MockTool is used to mock tools in tests
+ type MockTool struct {
+ 	tools.BaseTool[MockToolConfig]
+-	unauthorized               bool
+ 	requireClientAuthorization bool
+ 	ReturnParamsInInvoke       bool
+ }
+ 
+ var _ tools.Tool = MockTool{}
+ 
++// mockAuthRequired returns the authRequired list for a mock tool. Unauthorized
++// mock tools require an auth service that test requests never provide.
++func mockAuthRequired(unauthorized bool) []string {
++	if unauthorized {
++		return []string{"mock-auth-service"}
++	}
++	return nil
++}
++
+ // NewMockToolWithUI creates a new mock tool with UI metadata for testing.
+ func NewMockToolWithUI(name, desc, source string, params []parameters.Parameter, unauthorized, reqClientAutho bool, uiResource string) MockTool {
+ 	mockConfig := MockToolConfig{
+ 		ConfigBase: tools.ConfigBase{
+-			Name:        name,
+-			Description: desc,
++			Name:         name,
++			Description:  desc,
++			AuthRequired: mockAuthRequired(unauthorized),
+ 			UI: &tools.ToolUIMetadata{
+ 				Resource: uiResource,
+ 			},
+@@ -121,7 +130,6 @@ func NewMockToolWithUI(name, desc, source string, params []parameters.Parameter,
+ 	ctx := context.Background()
+ 	t, _ := mockConfig.Initialize(ctx)
+ 	mt := t.(MockTool)
+-	mt.unauthorized = unauthorized
+ 	mt.requireClientAuthorization = reqClientAutho
+ 	return mt
+ }
+@@ -130,8 +138,9 @@ func NewMockToolWithUI(name, desc, source string, params []parameters.Parameter,
+ func NewMockTool(name, desc, source string, params []parameters.Parameter, unauthorized, reqClientAutho bool) MockTool {
+ 	mockConfig := MockToolConfig{
+ 		ConfigBase: tools.ConfigBase{
+-			Name:        name,
+-			Description: desc,
++			Name:         name,
++			Description:  desc,
++			AuthRequired: mockAuthRequired(unauthorized),
+ 		},
+ 		Source:     source,
+ 		Type:       "mock-tool",
+@@ -140,7 +149,6 @@ func NewMockTool(name, desc, source string, params []parameters.Parameter, unaut
+ 	ctx := context.Background()
+ 	t, _ := mockConfig.Initialize(ctx)
+ 	mt := t.(MockTool)
+-	mt.unauthorized = unauthorized
+ 	mt.requireClientAuthorization = reqClientAutho
+ 	return mt
+ }
+@@ -168,11 +176,6 @@ func (t MockTool) Invoke(ctx context.Context, s sources.Source, params parameter
+ 	return mock, nil
+ }
+ 
+-func (t MockTool) Authorized(verifiedAuthServices []string) bool {
+-	// default to true
+-	return !t.unauthorized
+-}
+-
+ func (t MockTool) ValidateSource(src sources.Source) error {
+ 	if src == nil || src.SourceType() == "mock-source" {
+ 		return nil
+diff --git a/internal/tools/alloydb/alloydbcreatecluster/alloydbcreatecluster.go b/internal/tools/alloydb/alloydbcreatecluster/alloydbcreatecluster.go
+index ab3f658e63..a5d68ea00a 100644
+--- a/internal/tools/alloydb/alloydbcreatecluster/alloydbcreatecluster.go
++++ b/internal/tools/alloydb/alloydbcreatecluster/alloydbcreatecluster.go
+@@ -147,11 +147,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return resp, nil
+ }
+ 
+-// Authorized checks if the tool is authorized.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/alloydb/alloydbcreateinstance/alloydbcreateinstance.go b/internal/tools/alloydb/alloydbcreateinstance/alloydbcreateinstance.go
+index 24208cf1bf..481543731d 100644
+--- a/internal/tools/alloydb/alloydbcreateinstance/alloydbcreateinstance.go
++++ b/internal/tools/alloydb/alloydbcreateinstance/alloydbcreateinstance.go
+@@ -151,11 +151,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return resp, nil
+ }
+ 
+-// Authorized checks if the tool is authorized.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/alloydb/alloydbcreateuser/alloydbcreateuser.go b/internal/tools/alloydb/alloydbcreateuser/alloydbcreateuser.go
+index aa8ac55c30..aa80096774 100644
+--- a/internal/tools/alloydb/alloydbcreateuser/alloydbcreateuser.go
++++ b/internal/tools/alloydb/alloydbcreateuser/alloydbcreateuser.go
+@@ -157,11 +157,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return resp, nil
+ }
+ 
+-// Authorized checks if the tool is authorized.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/alloydb/alloydbgetcluster/alloydbgetcluster.go b/internal/tools/alloydb/alloydbgetcluster/alloydbgetcluster.go
+index 5460498baf..9921156066 100644
+--- a/internal/tools/alloydb/alloydbgetcluster/alloydbgetcluster.go
++++ b/internal/tools/alloydb/alloydbgetcluster/alloydbgetcluster.go
+@@ -130,11 +130,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return resp, nil
+ }
+ 
+-// Authorized checks if the tool is authorized.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/alloydb/alloydbgetinstance/alloydbgetinstance.go b/internal/tools/alloydb/alloydbgetinstance/alloydbgetinstance.go
+index 2090cd51de..782fe01f27 100644
+--- a/internal/tools/alloydb/alloydbgetinstance/alloydbgetinstance.go
++++ b/internal/tools/alloydb/alloydbgetinstance/alloydbgetinstance.go
+@@ -134,11 +134,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return resp, nil
+ }
+ 
+-// Authorized checks if the tool is authorized.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/alloydb/alloydbgetuser/alloydbgetuser.go b/internal/tools/alloydb/alloydbgetuser/alloydbgetuser.go
+index a4cad43eff..c6d61dfc9e 100644
+--- a/internal/tools/alloydb/alloydbgetuser/alloydbgetuser.go
++++ b/internal/tools/alloydb/alloydbgetuser/alloydbgetuser.go
+@@ -134,11 +134,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return resp, nil
+ }
+ 
+-// Authorized checks if the tool is authorized.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/alloydb/alloydblistclusters/alloydblistclusters.go b/internal/tools/alloydb/alloydblistclusters/alloydblistclusters.go
+index 2e4c3f6ec5..f282dad73f 100644
+--- a/internal/tools/alloydb/alloydblistclusters/alloydblistclusters.go
++++ b/internal/tools/alloydb/alloydblistclusters/alloydblistclusters.go
+@@ -162,11 +162,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return resp, nil
+ }
+ 
+-// Authorized checks if the tool is authorized.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/alloydb/alloydblistinstances/alloydblistinstances.go b/internal/tools/alloydb/alloydblistinstances/alloydblistinstances.go
+index b2149b6c0e..b0982b487e 100644
+--- a/internal/tools/alloydb/alloydblistinstances/alloydblistinstances.go
++++ b/internal/tools/alloydb/alloydblistinstances/alloydblistinstances.go
+@@ -130,11 +130,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return resp, nil
+ }
+ 
+-// Authorized checks if the tool is authorized.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/alloydb/alloydblistusers/alloydblistusers.go b/internal/tools/alloydb/alloydblistusers/alloydblistusers.go
+index 2c5b0f2cd1..42c998a130 100644
+--- a/internal/tools/alloydb/alloydblistusers/alloydblistusers.go
++++ b/internal/tools/alloydb/alloydblistusers/alloydblistusers.go
+@@ -130,11 +130,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return resp, nil
+ }
+ 
+-// Authorized checks if the tool is authorized.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/alloydb/alloydbwaitforoperation/alloydbwaitforoperation.go b/internal/tools/alloydb/alloydbwaitforoperation/alloydbwaitforoperation.go
+index 82b5a62019..042466b955 100644
+--- a/internal/tools/alloydb/alloydbwaitforoperation/alloydbwaitforoperation.go
++++ b/internal/tools/alloydb/alloydbwaitforoperation/alloydbwaitforoperation.go
+@@ -250,11 +250,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return nil, util.NewAgentError("exceeded max retries waiting for operation", nil)
+ }
+ 
+-// Authorized checks if the tool is authorized.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/clickhouse/clickhousesql/clickhousesql_test.go b/internal/tools/clickhouse/clickhousesql/clickhousesql_test.go
+index e59d96467f..727dd19048 100644
+--- a/internal/tools/clickhouse/clickhousesql/clickhousesql_test.go
++++ b/internal/tools/clickhouse/clickhousesql/clickhousesql_test.go
+@@ -250,7 +250,7 @@ func TestToolAuthorized(t *testing.T) {
+ 				),
+ 			}
+ 
+-			authorized := tool.Authorized(tt.verifiedAuthServices)
++			authorized := tools.IsAuthorized(tool.GetAuthRequired(), tt.verifiedAuthServices)
+ 			if authorized != tt.expectedAuthorized {
+ 				t.Errorf("Expected authorized %t, got %t", tt.expectedAuthorized, authorized)
+ 			}
+diff --git a/internal/tools/cloudmonitoring/cloudmonitoring.go b/internal/tools/cloudmonitoring/cloudmonitoring.go
+index dae6d2963b..f53e0219a3 100644
+--- a/internal/tools/cloudmonitoring/cloudmonitoring.go
++++ b/internal/tools/cloudmonitoring/cloudmonitoring.go
+@@ -124,9 +124,3 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	}
+ 	return resp, nil
+ }
+-
+-// Authorized is overridden to always allow access; this tool delegates auth
+-// enforcement to the underlying GCP credentials.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+diff --git a/internal/tools/cloudsql/cloudsqlcloneinstance/cloudsqlcloneinstance.go b/internal/tools/cloudsql/cloudsqlcloneinstance/cloudsqlcloneinstance.go
+index c05bcd6e7b..2aff6bd569 100644
+--- a/internal/tools/cloudsql/cloudsqlcloneinstance/cloudsqlcloneinstance.go
++++ b/internal/tools/cloudsql/cloudsqlcloneinstance/cloudsqlcloneinstance.go
+@@ -135,11 +135,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return resp, nil
+ }
+ 
+-// Authorized checks if the tool is authorized.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/cloudsql/cloudsqlcreatebackup/cloudsqlcreatebackup.go b/internal/tools/cloudsql/cloudsqlcreatebackup/cloudsqlcreatebackup.go
+index 5ca4e8cd61..1b2550c48c 100644
+--- a/internal/tools/cloudsql/cloudsqlcreatebackup/cloudsqlcreatebackup.go
++++ b/internal/tools/cloudsql/cloudsqlcreatebackup/cloudsqlcreatebackup.go
+@@ -128,11 +128,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return resp, nil
+ }
+ 
+-// Authorized checks if the tool is authorized.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/cloudsql/cloudsqlcreatedatabase/cloudsqlcreatedatabase.go b/internal/tools/cloudsql/cloudsqlcreatedatabase/cloudsqlcreatedatabase.go
+index 252b0d1a21..dc6c842c16 100644
+--- a/internal/tools/cloudsql/cloudsqlcreatedatabase/cloudsqlcreatedatabase.go
++++ b/internal/tools/cloudsql/cloudsqlcreatedatabase/cloudsqlcreatedatabase.go
+@@ -128,11 +128,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return resp, nil
+ }
+ 
+-// Authorized checks if the tool is authorized.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/cloudsql/cloudsqlcreateusers/cloudsqlcreateusers.go b/internal/tools/cloudsql/cloudsqlcreateusers/cloudsqlcreateusers.go
+index e94fcf6619..daa5e479cc 100644
+--- a/internal/tools/cloudsql/cloudsqlcreateusers/cloudsqlcreateusers.go
++++ b/internal/tools/cloudsql/cloudsqlcreateusers/cloudsqlcreateusers.go
+@@ -135,11 +135,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return resp, nil
+ }
+ 
+-// Authorized checks if the tool is authorized.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/cloudsql/cloudsqlgetinstances/cloudsqlgetinstances.go b/internal/tools/cloudsql/cloudsqlgetinstances/cloudsqlgetinstances.go
+index dee136d285..5592326d43 100644
+--- a/internal/tools/cloudsql/cloudsqlgetinstances/cloudsqlgetinstances.go
++++ b/internal/tools/cloudsql/cloudsqlgetinstances/cloudsqlgetinstances.go
+@@ -159,11 +159,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return resp, nil
+ }
+ 
+-// Authorized checks if the tool is authorized.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/cloudsql/cloudsqllistdatabases/cloudsqllistdatabases.go b/internal/tools/cloudsql/cloudsqllistdatabases/cloudsqllistdatabases.go
+index 6a6e06c419..025406ba3d 100644
+--- a/internal/tools/cloudsql/cloudsqllistdatabases/cloudsqllistdatabases.go
++++ b/internal/tools/cloudsql/cloudsqllistdatabases/cloudsqllistdatabases.go
+@@ -124,11 +124,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return resp, nil
+ }
+ 
+-// Authorized checks if the tool is authorized.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/cloudsql/cloudsqllistinstances/cloudsqllistinstances.go b/internal/tools/cloudsql/cloudsqllistinstances/cloudsqllistinstances.go
+index a12cdf9fe3..46b63a1a38 100644
+--- a/internal/tools/cloudsql/cloudsqllistinstances/cloudsqllistinstances.go
++++ b/internal/tools/cloudsql/cloudsqllistinstances/cloudsqllistinstances.go
+@@ -120,11 +120,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return resp, nil
+ }
+ 
+-// Authorized checks if the tool is authorized.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/cloudsql/cloudsqlrestorebackup/cloudsqlrestorebackup.go b/internal/tools/cloudsql/cloudsqlrestorebackup/cloudsqlrestorebackup.go
+index b2fb06bd20..a7ebea93cc 100644
+--- a/internal/tools/cloudsql/cloudsqlrestorebackup/cloudsqlrestorebackup.go
++++ b/internal/tools/cloudsql/cloudsqlrestorebackup/cloudsqlrestorebackup.go
+@@ -169,11 +169,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return resp, nil
+ }
+ 
+-// Authorized checks if the tool is authorized.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/cloudsql/cloudsqlwaitforoperation/cloudsqlwaitforoperation.go b/internal/tools/cloudsql/cloudsqlwaitforoperation/cloudsqlwaitforoperation.go
+index c7810e6635..a7a65f1d72 100644
+--- a/internal/tools/cloudsql/cloudsqlwaitforoperation/cloudsqlwaitforoperation.go
++++ b/internal/tools/cloudsql/cloudsqlwaitforoperation/cloudsqlwaitforoperation.go
+@@ -251,11 +251,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return nil, util.NewClientServerError("exceeded max retries waiting for operation", http.StatusGatewayTimeout, fmt.Errorf("exceeded max retries"))
+ }
+ 
+-// Authorized checks if the tool is authorized.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/cloudsqlmssql/cloudsqlmssqlcreateinstance/cloudsqlmssqlcreateinstance.go b/internal/tools/cloudsqlmssql/cloudsqlmssqlcreateinstance/cloudsqlmssqlcreateinstance.go
+index 0ad9bf927f..93eaf001ea 100644
+--- a/internal/tools/cloudsqlmssql/cloudsqlmssqlcreateinstance/cloudsqlmssqlcreateinstance.go
++++ b/internal/tools/cloudsqlmssql/cloudsqlmssqlcreateinstance/cloudsqlmssqlcreateinstance.go
+@@ -139,12 +139,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return resp, nil
+ }
+ 
+-// Authorized always returns true: this admin tool intentionally bypasses
+-// per-request auth-service checks (server-side credentials handle access).
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/cloudsqlmysql/cloudsqlmysqlcreateinstance/cloudsqlmysqlcreateinstance.go b/internal/tools/cloudsqlmysql/cloudsqlmysqlcreateinstance/cloudsqlmysqlcreateinstance.go
+index cae9efc0a2..523032ed24 100644
+--- a/internal/tools/cloudsqlmysql/cloudsqlmysqlcreateinstance/cloudsqlmysqlcreateinstance.go
++++ b/internal/tools/cloudsqlmysql/cloudsqlmysqlcreateinstance/cloudsqlmysqlcreateinstance.go
+@@ -141,12 +141,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return resp, nil
+ }
+ 
+-// Authorized always returns true: this admin tool intentionally bypasses
+-// per-request auth-service checks (server-side credentials handle access).
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/cloudsqlpg/cloudsqlpgcreateinstances/cloudsqlpgcreateinstances.go b/internal/tools/cloudsqlpg/cloudsqlpgcreateinstances/cloudsqlpgcreateinstances.go
+index bfef1a3d8c..b67231a908 100644
+--- a/internal/tools/cloudsqlpg/cloudsqlpgcreateinstances/cloudsqlpgcreateinstances.go
++++ b/internal/tools/cloudsqlpg/cloudsqlpgcreateinstances/cloudsqlpgcreateinstances.go
+@@ -156,11 +156,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return resp, nil
+ }
+ 
+-// Authorized checks if the tool is authorized.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/cloudsqlpg/cloudsqlpgupgradeprecheck/cloudsqlpgupgradeprecheck.go b/internal/tools/cloudsqlpg/cloudsqlpgupgradeprecheck/cloudsqlpgupgradeprecheck.go
+index 06f9a736bf..dea61d759c 100644
+--- a/internal/tools/cloudsqlpg/cloudsqlpgupgradeprecheck/cloudsqlpgupgradeprecheck.go
++++ b/internal/tools/cloudsqlpg/cloudsqlpgupgradeprecheck/cloudsqlpgupgradeprecheck.go
+@@ -211,11 +211,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return op, nil
+ }
+ 
+-// Authorized checks if the tool is authorized.
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) RequiresClientAuthorization(source sources.Source) (bool, error) {
+ 	s, ok := source.(compatibleSource)
+ 	if !ok {
+diff --git a/internal/tools/firestore/firestoreupdatedocument/firestoreupdatedocument_test.go b/internal/tools/firestore/firestoreupdatedocument/firestoreupdatedocument_test.go
+index 68fb7b901d..a759e18326 100644
+--- a/internal/tools/firestore/firestoreupdatedocument/firestoreupdatedocument_test.go
++++ b/internal/tools/firestore/firestoreupdatedocument/firestoreupdatedocument_test.go
+@@ -357,7 +357,7 @@ func TestTool_Authorized(t *testing.T) {
+ 					nil,
+ 				),
+ 			}
+-			got := tool.Authorized(tt.verifiedAuthServices)
++			got := tools.IsAuthorized(tool.GetAuthRequired(), tt.verifiedAuthServices)
+ 			if got != tt.want {
+ 				t.Fatalf("Authorized() = %v, want %v", got, tt.want)
+ 			}
+diff --git a/internal/tools/tools.go b/internal/tools/tools.go
+index f6f1f84a9d..9015723518 100644
+--- a/internal/tools/tools.go
++++ b/internal/tools/tools.go
+@@ -133,7 +133,6 @@ type Tool interface {
+ 	EmbedParams(context.Context, parameters.ParamValues, PrimitiveManagerI) (parameters.ParamValues, error)
+ 	Manifest(sources.Source) (Manifest, error)
+ 	StaticManifest() Manifest
+-	Authorized([]string) bool
+ 	RequiresClientAuthorization(sources.Source) (bool, error)
+ 	ToConfig() ToolConfig
+ 	GetAuthTokenHeaderName(sources.Source) (string, error)
+@@ -283,10 +282,6 @@ func (b BaseTool[T]) GetParameters(_ sources.Source) (parameters.Parameters, err
+ 	return b.StaticParameters, nil
+ }
+ 
+-func (b BaseTool[T]) Authorized(verifiedAuthServices []string) bool {
+-	return IsAuthorized(b.Cfg.GetAuthRequired(), verifiedAuthServices)
+-}
+-
+ func (b BaseTool[T]) RequiresClientAuthorization(_ sources.Source) (bool, error) {
+ 	return false, nil
+ }
+diff --git a/internal/tools/tools_test.go b/internal/tools/tools_test.go
+index 62f67ec32d..dd0b0e7411 100644
+--- a/internal/tools/tools_test.go
++++ b/internal/tools/tools_test.go
+@@ -106,7 +106,7 @@ func TestBaseToolGetters(t *testing.T) {
+ 	}
+ }
+ 
+-func TestBaseToolAuthorized(t *testing.T) {
++func TestIsAuthorized(t *testing.T) {
+ 	tcs := []struct {
+ 		desc         string
+ 		authRequired []string
+@@ -122,8 +122,8 @@ func TestBaseToolAuthorized(t *testing.T) {
+ 	for _, tc := range tcs {
+ 		t.Run(tc.desc, func(t *testing.T) {
+ 			b := tools.NewBaseTool(tools.ConfigBase{AuthRequired: tc.authRequired}, nil, tools.Manifest{}, nil)
+-			if got := b.Authorized(tc.verified); got != tc.want {
+-				t.Errorf("Authorized(%v) = %v, want %v", tc.verified, got, tc.want)
++			if got := tools.IsAuthorized(b.GetAuthRequired(), tc.verified); got != tc.want {
++				t.Errorf("IsAuthorized(%v, %v) = %v, want %v", tc.authRequired, tc.verified, got, tc.want)
+ 			}
+ 		})
+ 	}
+diff --git a/internal/tools/utility/wait/wait.go b/internal/tools/utility/wait/wait.go
+index ab78a59d24..039a184924 100644
+--- a/internal/tools/utility/wait/wait.go
++++ b/internal/tools/utility/wait/wait.go
+@@ -97,10 +97,6 @@ func (t Tool) Invoke(ctx context.Context, s sources.Source, params parameters.Pa
+ 	return fmt.Sprintf("Wait for %v completed successfully.", totalDuration), nil
+ }
+ 
+-func (t Tool) Authorized(verifiedAuthServices []string) bool {
+-	return true
+-}
+-
+ func (t Tool) GetSourceName() string {
+ 	return ""
+ }
+diff --git a/tests/cloudsqlpg/cloud_sql_pg_upgrade_precheck_test.go b/tests/cloudsqlpg/cloud_sql_pg_upgrade_precheck_test.go
+index c4eb1fde79..8766fb874f 100644
+--- a/tests/cloudsqlpg/cloud_sql_pg_upgrade_precheck_test.go
++++ b/tests/cloudsqlpg/cloud_sql_pg_upgrade_precheck_test.go
+@@ -372,9 +372,6 @@ func getPreCheckToolsConfig() map[string]any {
+ 			"precheck-tool": map[string]any{
+ 				"type":   preCheckToolType,
+ 				"source": "my-cloud-sql-source",
+-				"authRequired": []string{
+-					"https://www.googleapis.com/auth/cloud-platform",
+-				},
+ 			},
+ 		},
+ 	}
+-- 
+2.43.0
+
