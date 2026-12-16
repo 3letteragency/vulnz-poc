@@ -1,0 +1,203 @@
+From cb2ceeba74017cd1258c09f195391a04b832c11b Mon Sep 17 00:00:00 2001
+From: Hyeonsoo Lee <soomiles.dev@gmail.com>
+Date: Sun, 19 Jul 2026 01:04:40 +0200
+Subject: [PATCH] fix(auth): protect SSE transport endpoints
+
+Reported-by: hypnguyen1209
+(cherry picked from commit 456e2f3d6c3917ce87024f749f911b0bff6c2240)
+---
+ src/mcp_atlassian/servers/main.py      |  34 ++++++--
+ tests/unit/servers/test_main_server.py | 104 +++++++++++++++++++++++++
+ 2 files changed, 131 insertions(+), 7 deletions(-)
+
+diff --git a/src/mcp_atlassian/servers/main.py b/src/mcp_atlassian/servers/main.py
+index e4b47acd4..a057a6ef1 100644
+--- a/src/mcp_atlassian/servers/main.py
++++ b/src/mcp_atlassian/servers/main.py
+@@ -386,12 +386,22 @@ def http_app(
+         allowed_origins: list[str] | None = None,
+     ) -> StarletteWithLifespan:
+         final_path = path
+-        if transport == "streamable-http":
++        auth_endpoints: frozenset[tuple[str, str]]
++        if transport in ("http", "streamable-http"):
+             configured_path = path or fastmcp_settings.streamable_http_path
+             final_path = self._normalize_http_path(configured_path)
+             self._active_streamable_http_path = final_path
+-
+-        user_token_mw = Middleware(UserTokenMiddleware, mcp_server_ref=self)
++            auth_endpoints = frozenset({("POST", final_path)})
++        else:
++            sse_path = self._normalize_http_path(path or fastmcp_settings.sse_path)
++            message_path = self._normalize_http_path(fastmcp_settings.message_path)
++            auth_endpoints = frozenset({("GET", sse_path), ("POST", message_path)})
++
++        user_token_mw = Middleware(
++            UserTokenMiddleware,
++            mcp_server_ref=self,
++            auth_endpoints=auth_endpoints,
++        )
+         final_middleware_list = [user_token_mw]
+         if middleware:
+             final_middleware_list.extend(middleware)
+@@ -418,10 +428,14 @@ class UserTokenMiddleware:
+     """
+ 
+     def __init__(
+-        self, app: ASGIApp, mcp_server_ref: Optional["AtlassianMCP"] = None
++        self,
++        app: ASGIApp,
++        mcp_server_ref: Optional["AtlassianMCP"] = None,
++        auth_endpoints: frozenset[tuple[str, str]] | None = None,
+     ) -> None:
+         self.app = app
+         self.mcp_server_ref = mcp_server_ref
++        self.auth_endpoints = auth_endpoints
+         if not self.mcp_server_ref:
+             logger.warning(
+                 "UserTokenMiddleware initialized without mcp_server_ref. "
+@@ -537,13 +551,19 @@ async def _send_json_error_response(
+ 
+     def _should_process_auth(self, scope: Scope) -> bool:
+         """Check if this request should be processed for authentication."""
+-        if not self.mcp_server_ref or scope.get("method") != "POST":
++        if not self.mcp_server_ref:
+             return False
+ 
+         try:
+-            mcp_path = self.mcp_server_ref.get_streamable_http_path()
++            method = scope.get("method", "").upper()
+             request_path = AtlassianMCP._normalize_http_path(scope.get("path", ""))
+-            return request_path == mcp_path
++            if self.auth_endpoints is not None:
++                return (method, request_path) in self.auth_endpoints
++
++            return (
++                method == "POST"
++                and request_path == self.mcp_server_ref.get_streamable_http_path()
++            )
+         except (AttributeError, ValueError) as e:
+             logger.warning(f"Error checking auth path: {e}")
+             return False
+diff --git a/tests/unit/servers/test_main_server.py b/tests/unit/servers/test_main_server.py
+index d5bd2edbe..cc2b564b7 100644
+--- a/tests/unit/servers/test_main_server.py
++++ b/tests/unit/servers/test_main_server.py
+@@ -172,6 +172,48 @@ async def test_streamable_http_path_is_normalized_without_trailing_slash():
+     assert app.state.path == "/mcp"
+ 
+ 
++@pytest.mark.parametrize(
++    ("transport", "path", "expected_endpoints"),
++    [
++        ("http", "/http-alias/", {("POST", "/http-alias")}),
++        ("streamable-http", "/custom-mcp/", {("POST", "/custom-mcp")}),
++        (
++            "sse",
++            "/custom-sse/",
++            {("GET", "/custom-sse"), ("POST", "/messages")},
++        ),
++    ],
++)
++def test_http_app_configures_auth_for_transport_endpoints(
++    transport, path, expected_endpoints
++):
++    app = main_mcp.http_app(transport=transport, path=path)
++    middleware = next(
++        item for item in app.user_middleware if item.cls is UserTokenMiddleware
++    )
++
++    assert middleware.kwargs["auth_endpoints"] == frozenset(expected_endpoints)
++
++
++@pytest.mark.security_regression
++@pytest.mark.anyio
++@pytest.mark.parametrize(
++    ("method", "path"),
++    [("GET", "/sse"), ("POST", "/messages/?session_id=missing")],
++)
++async def test_sse_app_rejects_unauthenticated_transport_requests_by_default(
++    method, path, monkeypatch
++):
++    monkeypatch.delenv("ALLOW_GLOBAL_CRED_FALLBACK", raising=False)
++    app = main_mcp.http_app(transport="sse")
++    transport = httpx.ASGITransport(app=app)
++
++    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
++        response = await client.request(method, path)
++
++    assert response.status_code == 401
++
++
+ class TestUserTokenMiddleware:
+     """Tests for the UserTokenMiddleware class."""
+ 
+@@ -634,6 +676,68 @@ def test_should_process_auth_uses_runtime_streamable_path(self):
+             is True
+         )
+ 
++    @pytest.mark.parametrize(
++        ("method", "path", "expected"),
++        [
++            ("GET", "/custom-sse/", True),
++            ("POST", "/messages/", True),
++            ("POST", "/custom-mcp/", True),
++            ("GET", "/healthz", False),
++            ("POST", "/unrelated", False),
++        ],
++    )
++    def test_should_process_auth_uses_configured_transport_endpoints(
++        self, middleware, method, path, expected
++    ):
++        middleware.auth_endpoints = frozenset(
++            {
++                ("GET", "/custom-sse"),
++                ("POST", "/messages"),
++                ("POST", "/custom-mcp"),
++            }
++        )
++
++        assert (
++            middleware._should_process_auth(
++                {"type": "http", "method": method, "path": path}
++            )
++            is expected
++        )
++
++    @pytest.mark.anyio
++    async def test_missing_auth_is_allowed_when_global_fallback_is_enabled(
++        self, middleware, mock_scope, mock_receive, mock_send, monkeypatch
++    ):
++        monkeypatch.setenv("ALLOW_GLOBAL_CRED_FALLBACK", "true")
++
++        await middleware(mock_scope, mock_receive, mock_send)
++
++        middleware.app.assert_called_once()
++        mock_send.assert_not_called()
++
++    @pytest.mark.anyio
++    @pytest.mark.parametrize(
++        ("method", "path"), [("GET", "/sse"), ("POST", "/messages/")]
++    )
++    async def test_sse_transport_processes_valid_authentication(
++        self, middleware, mock_scope, mock_receive, mock_send, method, path
++    ):
++        middleware.auth_endpoints = frozenset({("GET", "/sse"), ("POST", "/messages")})
++        mock_scope.update(
++            {
++                "method": method,
++                "path": path,
++                "headers": [(b"authorization", b"Bearer user-token")],
++            }
++        )
++
++        await middleware(mock_scope, mock_receive, mock_send)
++
++        middleware.app.assert_called_once()
++        passed_scope = middleware.app.call_args[0][0]
++        assert passed_scope["state"]["user_atlassian_token"] == "user-token"
++        assert passed_scope["state"]["user_atlassian_auth_type"] == "oauth"
++
+     @pytest.mark.anyio
+     @pytest.mark.parametrize(
+         "env_value,should_skip",

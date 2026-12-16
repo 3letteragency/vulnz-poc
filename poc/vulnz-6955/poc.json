@@ -1,0 +1,83 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-6955",
+  "name": "mcp-atlassian SSE transport authentication bypass and operator-credential tool execution",
+  "signal_id": 6955,
+  "signal_uid": "cve:CVE-2026-152979",
+  "signal_url": "https://vulnz.watch/v/6955",
+  "signal_kind": "CVE",
+  "signal_primary_cve": "CVE-2026-152979",
+  "origin_signal_id": 6955,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "high_crit_backfill",
+    "reason": "operator UI manual override; CRITICAL CVE with a published fixed release and upstream advisory"
+  },
+  "revision": 1,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": "CVE-2026-152979",
+  "cves": [
+    "CVE-2026-152979"
+  ],
+  "product": {
+    "vendor": "sooperset",
+    "name": "mcp-atlassian",
+    "vulnerable": [
+      "0.22.0"
+    ],
+    "fixed": [
+      "0.23.1"
+    ]
+  },
+  "bug_class": "authentication-bypass",
+  "impact": {
+    "type": "SSE transport authentication bypass: unauthenticated tools/call executes with the operator's Atlassian credentials; caller Authorization headers are silently discarded",
+    "auth": "unauthenticated network attacker reaching the SSE port",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "0.22.0: GET /sse=200 and POST /messages=202 without credentials; caller Basic is dropped; with ALLOW_GLOBAL_CRED_FALLBACK=true jira_search reaches /rest/api/2/search with the operator's Basic auth",
+    "fixed": "0.23.1: GET /sse and POST /messages return 401 without credentials; a caller Basic header is parsed and /rest/api/2/myself and /rest/api/2/search use the caller's Basic auth",
+    "sanitizer": null,
+    "checked_at": "2026-12-16T13:11:03Z",
+    "verifier": "verify.sh",
+    "attestation": null,
+    "evidence_digest": "dd212d19713aa2d9c682ff5fdeeb10927962bef884e863d6f8bc18095431429c"
+  },
+  "artifact": {
+    "path": "poc/vulnz-6955",
+    "build": "docker build -t vulnz-6955-poc:local .",
+    "run": "./verify.sh --json",
+    "source_commit": "b041733473f95119dd539542a43c280737a8e460",
+    "image": "vulnz-6955-poc:local",
+    "image_digest": null,
+    "result": "result.json"
+  },
+  "provenance": {
+    "source": "https://github.com/sooperset/mcp-atlassian",
+    "fix_commit": "cb2ceeba74017cd1258c09f195391a04b832c11b",
+    "retrieved_at": "2026-12-16T13:00:00Z"
+  },
+  "safety": {
+    "network": "none",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "Container runs with --network=none; harness starts a loopback fake Jira and the real MCP SSE server. Synthetic credentials and issue data only; both PyPI wheels are hash-pinned."
+  },
+  "public_alternatives": [
+    {
+      "url": "https://github.com/sooperset/mcp-atlassian/security/advisories/GHSA-5j8j-256g-vvp5",
+      "source": "github",
+      "commit": "cb2ceeba74017cd1258c09f195391a04b832c11b",
+      "license": "MIT",
+      "checked_at": "2026-12-16",
+      "verdict": "upstream advisory with a curl reproduction; not an independent exploit",
+      "notes": "The advisory includes a curl-based reproduction against the shipped Docker image and the full fix description. This package reimplements the trigger as a deterministic in-container SSE client and does not run the public commands on the host."
+    }
+  ],
+  "brand": "vulnz.watch",
+  "x_post": "CVE-2026-152979: mcp-atlassian 0.22.0 SSE auth bypass. UserTokenMiddleware misses /sse and /messages, so credentials are dropped and tools run as the operator; 0.23.1 returns 401. Docker PoC."
+}

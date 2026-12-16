@@ -1,0 +1,17 @@
+== vulnerable
+  default_basic_user: rc=0 sse=200 post=[202, 202, 202] session=True tool={'is_error': True, 'kind': 'global_fallback_refused', 'present': True}
+  default_unauth: rc=0 sse=200 post=[202, 202, 202] session=True tool={'is_error': True, 'kind': 'global_fallback_refused', 'present': True}
+  fallback_basic_user: rc=0 sse=200 post=[202, 202, 202] session=True tool={'is_error': False, 'kind': 'ok', 'present': True}
+    upstream GET /rest/api/2/search identity=operator
+  fallback_unauth: rc=0 sse=200 post=[202, 202, 202] session=True tool={'is_error': False, 'kind': 'ok', 'present': True}
+    upstream GET /rest/api/2/search identity=operator
+== fixed
+  default_basic_user: rc=0 sse=200 post=[202, 202, 202] session=True tool={'is_error': False, 'kind': 'ok', 'present': True}
+    upstream GET /rest/api/2/myself identity=user
+    upstream GET /rest/api/2/search identity=user
+  default_unauth: rc=0 sse=401 post=[401] session=False tool={'is_error': None, 'kind': None, 'present': False}
+  fallback_basic_user: rc=0 sse=200 post=[202, 202, 202] session=True tool={'is_error': False, 'kind': 'ok', 'present': True}
+    upstream GET /rest/api/2/myself identity=user
+    upstream GET /rest/api/2/search identity=user
+  fallback_unauth: rc=0 sse=200 post=[202, 202, 202] session=True tool={'is_error': False, 'kind': 'ok', 'present': True}
+    upstream GET /rest/api/2/search identity=operator
