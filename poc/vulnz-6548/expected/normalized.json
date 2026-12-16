@@ -1,0 +1,44 @@
+{
+  "fixed": {
+    "aggregate_metadata_accepted": true,
+    "control_authenticated": false,
+    "control_error_reason": "Signature validation failed. SAML Response rejected",
+    "fixed_helper_present": true,
+    "genuine_metadata_accepted": true,
+    "idp_cert_is_attacker": false,
+    "idp_entity_id": "https://idp.trusted.example/metadata",
+    "idp_sso_url": "https://idp.trusted.example/sso",
+    "login_attributes": {},
+    "login_authenticated": false,
+    "login_error_reason": "Signature validation failed. SAML Response rejected",
+    "login_nameid": null,
+    "metadata_decision": "rejected",
+    "tampered_metadata_accepted": false,
+    "unsigned_forgery_accepted": false,
+    "wrapped_metadata_accepted": false,
+    "wrapped_metadata_error": "Signature validation failed. Metadata rejected. Found a Reference whose URI does not point to an element that contains the signature"
+  },
+  "vuln": {
+    "aggregate_metadata_accepted": true,
+    "control_authenticated": false,
+    "control_error_reason": "Signature validation failed. SAML Response rejected",
+    "fixed_helper_present": false,
+    "genuine_metadata_accepted": true,
+    "idp_cert_is_attacker": true,
+    "idp_entity_id": "https://idp.trusted.example/metadata",
+    "idp_sso_url": "https://idp.attacker.example/sso",
+    "login_attributes": {
+      "Role": [
+        "admin"
+      ]
+    },
+    "login_authenticated": true,
+    "login_error_reason": null,
+    "login_nameid": "admin@victim.example",
+    "metadata_decision": "accepted-unverified-root",
+    "tampered_metadata_accepted": false,
+    "unsigned_forgery_accepted": false,
+    "wrapped_metadata_accepted": true,
+    "wrapped_metadata_error": null
+  }
+}
