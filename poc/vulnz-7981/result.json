@@ -1,0 +1,206 @@
+{
+  "attack": {
+    "credentials": null,
+    "query": "IDENTIFY_SYSTEM",
+    "startup": "user=postgres database=postgres replication=yes"
+  },
+  "checks": [
+    {
+      "detail": "outcome=query_ok auth_request=ok error=None",
+      "name": "vulnerable 1.26.1: physical replication login with no password is accepted",
+      "status": "pass"
+    },
+    {
+      "detail": "systemid=7719921522624798746 timeline=1 rows=1",
+      "name": "vulnerable 1.26.1: attacker holds a backend walsender session (IDENTIFY_SYSTEM row)",
+      "status": "pass"
+    },
+    {
+      "detail": "outcome=auth_failed error=FATAL: \"trust\" authentication failed",
+      "name": "1.26.1 + upstream fix only: same physical replication login is rejected",
+      "status": "pass"
+    },
+    {
+      "detail": "outcome=auth_failed error=FATAL: \"trust\" authentication failed",
+      "name": "fixed 1.26.2: same physical replication login is rejected",
+      "status": "pass"
+    },
+    {
+      "detail": "outcome=password_requested auth_request=cleartext",
+      "name": "vulnerable 1.26.1: logical replication still demands a password (scope)",
+      "status": "pass"
+    },
+    {
+      "detail": "outcome=password_requested auth_request=cleartext",
+      "name": "fixed 1.26.2: logical replication still demands a password (scope)",
+      "status": "pass"
+    },
+    {
+      "detail": "vuln=query_ok patched=query_ok fixed=query_ok",
+      "name": "ldap control: valid directory credentials are accepted by all three builds",
+      "status": "pass"
+    },
+    {
+      "detail": "vuln=FATAL: LDAP authentication failed fixed=FATAL: LDAP authentication failed",
+      "name": "ldap control: a wrong directory password is rejected",
+      "status": "pass"
+    },
+    {
+      "detail": "vuln=FATAL: LDAP authentication failed fixed=FATAL: LDAP authentication failed",
+      "name": "normal connection: the auth_file-less user still cannot log in with any password",
+      "status": "pass"
+    },
+    {
+      "detail": "log markers present",
+      "name": "vulnerable log: replication login accepted and backend connection opened",
+      "status": "pass"
+    },
+    {
+      "detail": "no such user + trust rejection",
+      "name": "fixed log: user is unknown to the pooler and the login is refused",
+      "status": "pass"
+    },
+    {
+      "detail": "no such user + trust rejection",
+      "name": "patched log: fix is effective on the otherwise vulnerable 1.26.1 tree",
+      "status": "pass"
+    }
+  ],
+  "config": {
+    "auth_file": "empty (no user has an entry)",
+    "auth_type": "hba",
+    "hba": [
+      "host all all 0.0.0.0/0 ldap ldapserver=ldap ldapport=1389 ldapprefix=\"uid=\" ldapsuffix=\",dc=example,dc=org\"",
+      "host replication all 0.0.0.0/0 trust"
+    ]
+  },
+  "cve": "CVE-2026-145679",
+  "evidence_digest": "d4993a8abccc4be864f8c9f447400fb524968c17c25a709981acad5145db0e31",
+  "fixed": {
+    "auth_ok": false,
+    "error": "FATAL: \"trust\" authentication failed",
+    "outcome": "auth_failed"
+  },
+  "matrix_rc": 0,
+  "observations": {
+    "fixed_ldap_login": {
+      "auth_ok": true,
+      "auth_request": "ok",
+      "error": null,
+      "outcome": "query_ok",
+      "row_count": 1,
+      "systemid_numeric": false
+    },
+    "fixed_ldap_wrong_password": {
+      "auth_ok": false,
+      "auth_request": "cleartext",
+      "error": "FATAL: LDAP authentication failed",
+      "outcome": "auth_failed",
+      "row_count": 0,
+      "systemid_numeric": false
+    },
+    "fixed_logical_replication_no_password": {
+      "auth_ok": false,
+      "auth_request": "cleartext",
+      "error": null,
+      "outcome": "password_requested",
+      "row_count": 0,
+      "systemid_numeric": false
+    },
+    "fixed_normal_login_unknown_user": {
+      "auth_ok": false,
+      "auth_request": "cleartext",
+      "error": "FATAL: LDAP authentication failed",
+      "outcome": "auth_failed",
+      "row_count": 0,
+      "systemid_numeric": false
+    },
+    "fixed_physical_replication_no_password": {
+      "auth_ok": false,
+      "auth_request": null,
+      "error": "FATAL: \"trust\" authentication failed",
+      "outcome": "auth_failed",
+      "row_count": 0,
+      "systemid_numeric": false
+    },
+    "patched_ldap_login": {
+      "auth_ok": true,
+      "auth_request": "ok",
+      "error": null,
+      "outcome": "query_ok",
+      "row_count": 1,
+      "systemid_numeric": false
+    },
+    "patched_physical_replication_no_password": {
+      "auth_ok": false,
+      "auth_request": null,
+      "error": "FATAL: \"trust\" authentication failed",
+      "outcome": "auth_failed",
+      "row_count": 0,
+      "systemid_numeric": false
+    },
+    "vuln_ldap_login": {
+      "auth_ok": true,
+      "auth_request": "ok",
+      "error": null,
+      "outcome": "query_ok",
+      "row_count": 1,
+      "systemid_numeric": false
+    },
+    "vuln_ldap_wrong_password": {
+      "auth_ok": false,
+      "auth_request": "cleartext",
+      "error": "FATAL: LDAP authentication failed",
+      "outcome": "auth_failed",
+      "row_count": 0,
+      "systemid_numeric": false
+    },
+    "vuln_logical_replication_no_password": {
+      "auth_ok": false,
+      "auth_request": "cleartext",
+      "error": null,
+      "outcome": "password_requested",
+      "row_count": 0,
+      "systemid_numeric": false
+    },
+    "vuln_normal_login_unknown_user": {
+      "auth_ok": false,
+      "auth_request": "cleartext",
+      "error": "FATAL: LDAP authentication failed",
+      "outcome": "auth_failed",
+      "row_count": 0,
+      "systemid_numeric": false
+    },
+    "vuln_physical_replication_no_password": {
+      "auth_ok": true,
+      "auth_request": "ok",
+      "error": null,
+      "outcome": "query_ok",
+      "row_count": 1,
+      "systemid_numeric": true
+    }
+  },
+  "pass": true,
+  "patched": {
+    "auth_ok": false,
+    "error": "FATAL: \"trust\" authentication failed",
+    "outcome": "auth_failed"
+  },
+  "poc_id": "vulnz-7981",
+  "product": {
+    "fixed": "1.26.2 (tag pgbouncer_1_26_2, commit b346c7d623d50fd0e681ef4b9fded0da249a2d78)",
+    "name": "PgBouncer",
+    "patched": "1.26.1 + adefecdfea78f39f3bcd8dd5a944e69b95a9df62 (fix only)",
+    "vulnerable": "1.26.1 (tag pgbouncer_1_26_1, commit f03e9bf263d7ccd5d1d152a61811bf3258dd6b87)"
+  },
+  "signal_id": 7981,
+  "signal_uid": "cve:CVE-2026-145679",
+  "verifier": "verify.sh",
+  "vulnerable": {
+    "auth_ok": true,
+    "authenticated_as": "postgres (backend superuser, absent from auth_file)",
+    "outcome": "query_ok",
+    "systemid": "7719921522624798746",
+    "timeline": "1"
+  }
+}

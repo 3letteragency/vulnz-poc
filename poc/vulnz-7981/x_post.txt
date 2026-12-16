@@ -1,0 +1,1 @@
+CVE-2026-145679: PgBouncer 1.26.1 with an ldap HBA rule accepts passwordless physical replication logins as any user absent from auth_file, e.g. superuser postgres. Fixed in 1.26.2. Docker PoC: 1.26.1 vs 1.26.2, LDAP + Postgres.
