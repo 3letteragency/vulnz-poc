@@ -1,0 +1,67 @@
+{
+  "default_basic_user": {
+    "get_sse_status": 200,
+    "post_statuses": [
+      202,
+      202,
+      202
+    ],
+    "session_established": true,
+    "tool_kind": "global_fallback_refused",
+    "tool_present": true,
+    "upstream": [],
+    "version": "0.22.0"
+  },
+  "default_unauth": {
+    "get_sse_status": 200,
+    "post_statuses": [
+      202,
+      202,
+      202
+    ],
+    "session_established": true,
+    "tool_kind": "global_fallback_refused",
+    "tool_present": true,
+    "upstream": [],
+    "version": "0.22.0"
+  },
+  "fallback_basic_user": {
+    "get_sse_status": 200,
+    "post_statuses": [
+      202,
+      202,
+      202
+    ],
+    "session_established": true,
+    "tool_kind": "ok",
+    "tool_present": true,
+    "upstream": [
+      {
+        "endpoint": "/rest/api/2/search",
+        "identity": "operator",
+        "method": "GET"
+      }
+    ],
+    "version": "0.22.0"
+  },
+  "fallback_unauth": {
+    "get_sse_status": 200,
+    "post_statuses": [
+      202,
+      202,
+      202
+    ],
+    "session_established": true,
+    "tool_kind": "ok",
+    "tool_present": true,
+    "upstream": [
+      {
+        "endpoint": "/rest/api/2/search",
+        "identity": "operator",
+        "method": "GET"
+      }
+    ],
+    "version": "0.22.0"
+  },
+  "version": "0.22.0"
+}

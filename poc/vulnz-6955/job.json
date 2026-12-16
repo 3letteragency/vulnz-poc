@@ -1,0 +1,74 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-6955",
+  "signal_id": 6955,
+  "signal_uid": "cve:CVE-2026-152979",
+  "tier": "ADHOC",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 1,
+  "agent": "poc-agent-1",
+  "lease_until": "2026-12-16T17:16:17Z",
+  "updated_at": "2026-12-16T13:21:28Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-16T12:58:00Z",
+      "result": "ok",
+      "notes": "pinned v0.22.0 b0417334 and v0.23.1 5be93a04; auth fix cb2ceeba74017cd1258c09f195391a04b832c11b; wheels sha256 1c19db7e / 2c00820d"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-16T13:04:00Z",
+      "result": "ok",
+      "notes": "python:3.12-slim + two virtualenvs (FastMCP 2.14.7 for 0.22.0, FastMCP 3.4.16 for 0.23.1); target wheels hash-pinned"
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-16T13:08:00Z",
+      "result": "ok",
+      "notes": "0.22.0: GET /sse 200 + POST /messages 202 without credentials; default caller header dropped; fallback=true executes jira_search with operator Basic"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-16T13:08:00Z",
+      "result": "ok",
+      "notes": "0.23.1: GET /sse and POST /messages 401 without credentials; caller Basic parsed and used for /myself + /search"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T13:10:00Z",
+      "result": "ok",
+      "notes": "README, analysis, Dockerfile, harness, driver, verify.sh, fix patch, expected/, poc.json, x_post.txt"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T13:10:30Z",
+      "result": "ok",
+      "notes": "verify.sh --json PASS (15/15 checks); evidence_digest dd212d19713aa2d9c682ff5fdeeb10927962bef884e863d6f8bc18095431429c"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T13:16:17Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T13:18:10Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=8b76b33beb11 evidence_digest=dd212d19713aa2d9c682ff5fdeeb10927962bef884e863d6f8bc18095431429c (shipped result.json preserved)"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-16T13:21:28Z",
+      "result": "ok",
+      "notes": "review approved; ready for publisher"
+    }
+  ],
+  "artifacts": {
+    "package": "poc/vulnz-6955",
+    "result": "result.json",
+    "verify": "verify.sh"
+  }
+}

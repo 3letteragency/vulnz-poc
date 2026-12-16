@@ -1,0 +1,254 @@
+{
+  "checked_at": "2026-12-16T13:11:03Z",
+  "checks": [
+    {
+      "detail": "vulnerable/default_unauth:rc=0, vulnerable/default_basic_user:rc=0, vulnerable/fallback_unauth:rc=0, vulnerable/fallback_basic_user:rc=0, fixed/default_unauth:rc=0, fixed/default_basic_user:rc=0, fixed/fallback_unauth:rc=0, fixed/fallback_basic_user:rc=0",
+      "name": "all eight harness runs complete",
+      "status": "pass"
+    },
+    {
+      "detail": "0.22.0",
+      "name": "vulnerable release is 0.22.0",
+      "status": "pass"
+    },
+    {
+      "detail": "0.23.1",
+      "name": "fixed release is 0.23.1",
+      "status": "pass"
+    },
+    {
+      "detail": "{\"version\": \"0.22.0\", \"get_sse_status\": 200, \"post_statuses\": [202, 202, 202], \"session_established\": true, \"tool_kind\": \"global_fallback_refused\", \"tool_present\": true, \"upstream\": []}",
+      "name": "vulnerable default: unauthenticated SSE endpoints are not rejected",
+      "status": "pass"
+    },
+    {
+      "detail": "tool_kind=global_fallback_refused upstream=[]",
+      "name": "vulnerable default: request reaches the tool layer and is stopped only by the fetcher gate",
+      "status": "pass"
+    },
+    {
+      "detail": "get_sse_status=401 session=False",
+      "name": "fixed default: unauthenticated GET /sse is rejected at the transport boundary",
+      "status": "pass"
+    },
+    {
+      "detail": "{\"version\": \"0.23.1\", \"get_sse_status\": 401, \"post_statuses\": [401], \"session_established\": false, \"tool_kind\": null, \"tool_present\": false, \"upstream\": []}",
+      "name": "fixed default: unauthenticated POST /messages is rejected with 401",
+      "status": "pass"
+    },
+    {
+      "detail": "tool_kind=global_fallback_refused upstream=[]",
+      "name": "vulnerable default + caller Basic: the Authorization header is dropped",
+      "status": "pass"
+    },
+    {
+      "detail": "tool_kind=ok upstream=[{'method': 'GET', 'endpoint': '/rest/api/2/myself', 'identity': 'user'}, {'method': 'GET', 'endpoint': '/rest/api/2/search', 'identity': 'user'}]",
+      "name": "fixed default + caller Basic: the header is parsed and the tool runs as the caller",
+      "status": "pass"
+    },
+    {
+      "detail": "tool_kind=ok upstream=[{'method': 'GET', 'endpoint': '/rest/api/2/search', 'identity': 'operator'}]",
+      "name": "vulnerable fallback: an anonymous caller executes jira_search as the operator",
+      "status": "pass"
+    },
+    {
+      "detail": "tool_kind=ok upstream=[{'method': 'GET', 'endpoint': '/rest/api/2/search', 'identity': 'operator'}]",
+      "name": "fixed fallback: explicit ALLOW_GLOBAL_CRED_FALLBACK=true still opts into operator credentials",
+      "status": "pass"
+    },
+    {
+      "detail": "upstream=[{'method': 'GET', 'endpoint': '/rest/api/2/search', 'identity': 'operator'}]",
+      "name": "vulnerable fallback + caller Basic: the server uses operator credentials, not the caller's",
+      "status": "pass"
+    },
+    {
+      "detail": "upstream=[{'method': 'GET', 'endpoint': '/rest/api/2/myself', 'identity': 'user'}, {'method': 'GET', 'endpoint': '/rest/api/2/search', 'identity': 'user'}]",
+      "name": "fixed fallback + caller Basic: the server uses the caller's credentials",
+      "status": "pass"
+    },
+    {
+      "detail": "dd212d19713aa2d9c682ff5fdeeb10927962bef884e863d6f8bc18095431429c vs pinned dd212d19713aa2d9c682ff5fdeeb10927962bef884e863d6f8bc18095431429c",
+      "name": "normalized observations match the pinned evidence digest",
+      "status": "pass"
+    },
+    {
+      "detail": "checked_at=2026-12-16T13:11:03Z",
+      "name": "result is fresh (not a reused earlier run)",
+      "status": "pass"
+    }
+  ],
+  "container_run_rc": 0,
+  "cve": "CVE-2026-152979",
+  "evidence_digest": "dd212d19713aa2d9c682ff5fdeeb10927962bef884e863d6f8bc18095431429c",
+  "fixed": {
+    "default_basic_user": "caller Basic parsed; upstream sees the caller's Basic auth",
+    "default_unauth": "GET /sse and POST /messages return 401 without credentials",
+    "fallback_basic_user": "caller Basic parsed; upstream sees the caller's Basic auth",
+    "fallback_unauth": "explicit opt-in still uses operator credentials (documented fallback)"
+  },
+  "normalized_observations": {
+    "fixed": {
+      "default_basic_user": {
+        "get_sse_status": 200,
+        "post_statuses": [
+          202,
+          202,
+          202
+        ],
+        "session_established": true,
+        "tool_kind": "ok",
+        "tool_present": true,
+        "upstream": [
+          {
+            "endpoint": "/rest/api/2/myself",
+            "identity": "user",
+            "method": "GET"
+          },
+          {
+            "endpoint": "/rest/api/2/search",
+            "identity": "user",
+            "method": "GET"
+          }
+        ],
+        "version": "0.23.1"
+      },
+      "default_unauth": {
+        "get_sse_status": 401,
+        "post_statuses": [
+          401
+        ],
+        "session_established": false,
+        "tool_kind": null,
+        "tool_present": false,
+        "upstream": [],
+        "version": "0.23.1"
+      },
+      "fallback_basic_user": {
+        "get_sse_status": 200,
+        "post_statuses": [
+          202,
+          202,
+          202
+        ],
+        "session_established": true,
+        "tool_kind": "ok",
+        "tool_present": true,
+        "upstream": [
+          {
+            "endpoint": "/rest/api/2/myself",
+            "identity": "user",
+            "method": "GET"
+          },
+          {
+            "endpoint": "/rest/api/2/search",
+            "identity": "user",
+            "method": "GET"
+          }
+        ],
+        "version": "0.23.1"
+      },
+      "fallback_unauth": {
+        "get_sse_status": 200,
+        "post_statuses": [
+          202,
+          202,
+          202
+        ],
+        "session_established": true,
+        "tool_kind": "ok",
+        "tool_present": true,
+        "upstream": [
+          {
+            "endpoint": "/rest/api/2/search",
+            "identity": "operator",
+            "method": "GET"
+          }
+        ],
+        "version": "0.23.1"
+      },
+      "version": "0.23.1"
+    },
+    "vulnerable": {
+      "default_basic_user": {
+        "get_sse_status": 200,
+        "post_statuses": [
+          202,
+          202,
+          202
+        ],
+        "session_established": true,
+        "tool_kind": "global_fallback_refused",
+        "tool_present": true,
+        "upstream": [],
+        "version": "0.22.0"
+      },
+      "default_unauth": {
+        "get_sse_status": 200,
+        "post_statuses": [
+          202,
+          202,
+          202
+        ],
+        "session_established": true,
+        "tool_kind": "global_fallback_refused",
+        "tool_present": true,
+        "upstream": [],
+        "version": "0.22.0"
+      },
+      "fallback_basic_user": {
+        "get_sse_status": 200,
+        "post_statuses": [
+          202,
+          202,
+          202
+        ],
+        "session_established": true,
+        "tool_kind": "ok",
+        "tool_present": true,
+        "upstream": [
+          {
+            "endpoint": "/rest/api/2/search",
+            "identity": "operator",
+            "method": "GET"
+          }
+        ],
+        "version": "0.22.0"
+      },
+      "fallback_unauth": {
+        "get_sse_status": 200,
+        "post_statuses": [
+          202,
+          202,
+          202
+        ],
+        "session_established": true,
+        "tool_kind": "ok",
+        "tool_present": true,
+        "upstream": [
+          {
+            "endpoint": "/rest/api/2/search",
+            "identity": "operator",
+            "method": "GET"
+          }
+        ],
+        "version": "0.22.0"
+      },
+      "version": "0.22.0"
+    }
+  },
+  "pass": true,
+  "poc_id": "vulnz-6955",
+  "product": {
+    "fixed": "0.23.1",
+    "name": "mcp-atlassian",
+    "vulnerable": "0.22.0"
+  },
+  "signal_id": 6955,
+  "verifier": "verify.sh",
+  "vulnerable": {
+    "default_basic_user": "caller Authorization dropped; tool stops at the global-fallback gate",
+    "default_unauth": "GET /sse 200 and POST /messages 202 with no credentials; transport 401 never fires",
+    "fallback_basic_user": "caller Basic dropped; upstream sees operator Basic auth",
+    "fallback_unauth": "ALLOW_GLOBAL_CRED_FALLBACK=true: jira_search executes with operator Basic auth"
+  }
+}
