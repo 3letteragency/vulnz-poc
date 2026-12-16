@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-16T17:06:49.158892832Z",
+  "generated_at": "2026-12-16T17:17:46.88951185Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -68,6 +68,23 @@
       "verified_at": "2026-12-15T17:44:53Z",
       "vulnerable": "8.8.5: unprivileged +multi+exec+acl+eval user self-DELUSERs inside MULTI; the queued EVAL writes secret=pwned as default, ACL LOG stays empty, and a revoked BLPOP consumes the pushed element; the client itself receives no reply (io-error)",
       "fixed": "8.8.6: same transaction leaves secret nil and logs username=(unpriv) object=eval context=multi reason=command; the revoked BLPOP leaves the element in the list",
+      "visibility": "public"
+    },
+    {
+      "poc_id": "vulnz-2425",
+      "signal_id": 2425,
+      "signal_uid": "cve:CVE-2026-132226",
+      "revision": 1,
+      "status": "verified",
+      "path": "poc/vulnz-2425",
+      "path_commit": "883a7299f249ff019b8d10b7f8db3f6c1b642266",
+      "verified_commit": "883a7299f249ff019b8d10b7f8db3f6c1b642266",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/883a7299f249ff019b8d10b7f8db3f6c1b642266/poc/vulnz-2425",
+      "attestation": null,
+      "verifier": "verify.sh",
+      "verified_at": "2026-12-16T17:10:37Z",
+      "vulnerable": "5eead011d: filename ../../../modules/processing/cape_traversal_pwn.py escapes cape-external, module is written and executed by import_package (marker CAPE-2425-RCE-EXECUTED)",
+      "fixed": "3f6a2abff: basename sanitised and realpath confined to cape-external, no module planted, loader imports nothing attacker-controlled",
       "visibility": "public"
     },
     {
