@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-16T12:06:05.000099366Z",
+  "generated_at": "2026-12-16T12:34:38.623627517Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -85,6 +85,23 @@
       "verified_at": "2026-12-14T21:05:18Z",
       "vulnerable": "35.0.3: initial=201 update=201; DB token=attacker-token permissions=15",
       "fixed": "35.0.4: initial=201 update=403; DB token=token-one permissions=1",
+      "visibility": "public"
+    },
+    {
+      "poc_id": "vulnz-2570",
+      "signal_id": 2570,
+      "signal_uid": "cve:CVE-2026-115487",
+      "revision": 1,
+      "status": "verified",
+      "path": "poc/vulnz-2570",
+      "path_commit": "fab43be3f0843d8dc8b12e3af7f1f0ba2bf93cee",
+      "verified_commit": "fab43be3f0843d8dc8b12e3af7f1f0ba2bf93cee",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/fab43be3f0843d8dc8b12e3af7f1f0ba2bf93cee/poc/vulnz-2570",
+      "attestation": null,
+      "verifier": "verify.sh",
+      "verified_at": "2026-12-16T12:30:00Z",
+      "vulnerable": "v1.14.0: manifest advertises authRequired [privileged-auth], unauthenticated POST /api/tool/privileged_wait/invoke returns HTTP 200 {\"result\":\"\\\"Wait for 0s completed successfully.\\\"\"}",
+      "fixed": "v1.14.0 + 00ce6356a5: same request returns HTTP 401 {\"status\":\"Unauthorized\",\"error\":\"tool invocation not authorized. Please make sure you specify correct auth headers\"}",
       "visibility": "public"
     },
     {
