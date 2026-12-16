@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-16T18:42:05.702100414Z",
+  "generated_at": "2026-12-16T20:05:33.771465966Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -323,6 +323,23 @@
       "verified_at": "2026-12-16T15:26:00Z",
       "vulnerable": "1.26.1 (f03e9bf): startup user=postgres database=postgres replication=yes with no password is answered with AuthenticationOk, the pooler opens a backend replication connection and IDENTIFY_SYSTEM returns a systemid row (system identifier + timeline 1); postgres is a backend superuser with no auth_file entry",
       "fixed": "1.26.2 (b346c7d): the same startup is refused with FATAL: \"trust\" authentication failed after the pooler logs \"no such user: postgres\"; 1.26.1 with only the upstream fix patch applied (adefecd) behaves identically",
+      "visibility": "public"
+    },
+    {
+      "poc_id": "vulnz-7983",
+      "signal_id": 7983,
+      "signal_uid": "cve:CVE-2026-145678",
+      "revision": 1,
+      "status": "verified",
+      "path": "poc/vulnz-7983",
+      "path_commit": "fd7bca81a61de0e89232b134010fc0438f6656f0",
+      "verified_commit": "fd7bca81a61de0e89232b134010fc0438f6656f0",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/fd7bca81a61de0e89232b134010fc0438f6656f0/poc/vulnz-7983",
+      "attestation": null,
+      "verifier": "verify.sh",
+      "verified_at": "2026-12-16T19:56:00Z",
+      "vulnerable": "1.26.1 (f03e9bf): auth_query returns SQL NULL for nopwuser (no password) and expireduser (VALID UNTIL '1999-01-01'); the pooler stores the 3-byte sentinel \"md5\" as a plaintext password, answers AuthenticationOk, opens a backend connection as the role and SELECT current_user returns nopwuser / expireduser. Same result with auth_type=plain over cleartext auth. Any other password is rejected.",
+      "fixed": "1.26.2 (b346c7d): both logins are refused with FATAL: password authentication failed and the pooler log shows the refusal with no backend connection; the same is true for 1.26.1 with only the upstream fix d297aaa applied",
       "visibility": "public"
     },
     {
