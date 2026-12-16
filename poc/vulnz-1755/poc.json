@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-1755",
+  "name": "NASA SBN-Client unchecked MsgSz stack buffer overflow",
+  "signal_id": 1755,
+  "signal_uid": "cve:CVE-2026-151155",
+  "signal_url": "https://vulnz.watch/v/1755",
+  "signal_kind": "CVE",
+  "signal_primary_cve": "CVE-2026-151155",
+  "origin_signal_id": 1755,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "high_crit_backfill",
+    "reason": "CVSS 9.2 CVE with public fix commit and no public PoC; operator UI manual override (ADHOC)"
+  },
+  "revision": 1,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": "CVE-2026-151155",
+  "cves": [
+    "CVE-2026-151155"
+  ],
+  "product": {
+    "vendor": "NASA",
+    "name": "SBN-Client (sbn_client, Software Bus Network Client)",
+    "vulnerable": [
+      "v1.0_cfe_6.7"
+    ],
+    "fixed": [
+      "0ae2373375d46b7348e1c861d255616f6eadaa75"
+    ]
+  },
+  "bug_class": "stack-buffer-overflow",
+  "impact": {
+    "type": "remote stack out-of-bounds write (CWE-121) from an unvalidated SBN MsgSz header field",
+    "auth": "none for an SBN peer that can reach the client's SBN TCP endpoint",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "v1.0_cfe_6.7 (8ab0cfb2136d87395ff5c2be56c6ac3fef818af1): MsgSz=65535 -> ASan stack-buffer-overflow WRITE in CFE_SBN_CLIENT_ReadBytes via ingest_app_message (sbn_client_ingest.c:31) and recv_msg (sbn_client.c:89), rc=134",
+    "fixed": "0ae2373: MsgSz (65535) > CFE_SBN_CLIENT_MAX_MESSAGE_SIZE rejected with 0xCA000003 on both paths, rc=0, no ASan report",
+    "sanitizer": "AddressSanitizer stack-buffer-overflow",
+    "checked_at": "2026-12-16T17:00:00Z",
+    "verifier": "verify.sh",
+    "attestation": null
+  },
+  "artifact": {
+    "path": "poc/vulnz-1755",
+    "build": "docker build -t vulnz-1755-poc .",
+    "run": "./verify.sh",
+    "source_commit": "8ab0cfb2136d87395ff5c2be56c6ac3fef818af1",
+    "image": null,
+    "image_digest": null,
+    "result": "result.json"
+  },
+  "provenance": {
+    "source": "https://vulnz.watch/v/1755",
+    "fix_commit": "0ae2373375d46b7348e1c861d255616f6eadaa75",
+    "retrieved_at": "2026-12-16T15:30:00Z"
+  },
+  "safety": {
+    "network": "none",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "docker run --network=none --cap-drop=ALL --security-opt=no-new-privileges --pids-limit=128; ASan build; ulimit -c 0; no secrets in the image."
+  },
+  "public_alternatives": [],
+  "brand": "vulnz.watch",
+  "x_post": "CVE-2026-151155 (NASA SBN-Client <=v1.0_cfe_6.7): MsgSz in the SBN header is never validated, so recv_msg()/ingest_app_message() read into a 32 KiB stack buffer. ASan PoC; fixed in commit 0ae2373. Crash only, no RCE claimed."
+}

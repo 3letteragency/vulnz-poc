@@ -1,0 +1,74 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-1755",
+  "signal_id": 1755,
+  "tier": "ADHOC",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 1,
+  "agent": "poc-agent-1",
+  "lease_until": "2026-12-16T21:03:46Z",
+  "updated_at": "2026-12-16T17:06:38Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-16T15:22:45Z",
+      "result": "ok",
+      "notes": "claimed"
+    },
+    {
+      "step": "source",
+      "at": "2026-12-16T15:30:00Z",
+      "result": "ok",
+      "notes": "pinned nasa/SBN-Client v1.0_cfe_6.7 (8ab0cfb) and fix 0ae2373; diff fsw/src covers MsgSz validation in CFE_SBN_Client_ReadBytes"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-16T16:10:00Z",
+      "result": "ok",
+      "notes": "debian:bookworm-slim gcc ASan build of sbn_client{,_ingest,_utils,_logger}.c with cFE 6.7 / SBN 1.11 shim headers"
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-16T16:15:00Z",
+      "result": "ok",
+      "notes": "ASan stack-buffer-overflow in CFE_SBN_CLIENT_ReadBytes via ingest_app_message and recv_msg"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-16T16:20:00Z",
+      "result": "ok",
+      "notes": "MsgSz (65535) rejected, status 0xCA000003, no ASan report, rc=0"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T17:00:00Z",
+      "result": "ok",
+      "notes": "README/analysis/poc.json/x_post/expected/fix patch written"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T17:05:00Z",
+      "result": "ok",
+      "notes": "verify.sh pass, evidence_digest stable across repeated runs (449ee60c5943c085...)"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T17:03:46Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T17:03:51Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=60d75b316c56 evidence_digest=449ee60c5943c085a4ca5d0fadab6c0ede495748b8265c1c2d0a4f01ed0b0aef (shipped result.json preserved)"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-16T17:06:38Z",
+      "result": "ok",
+      "notes": "review approved; ready for publisher"
+    }
+  ]
+}
