@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-15T17:48:59.588312545Z",
+  "generated_at": "2026-12-16T12:06:05.000099366Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -136,6 +136,23 @@
       "verified_at": "2026-12-15T16:45:00Z",
       "vulnerable": "26.8.2: POST groups/\u003cdestination\u003e/children returns 204, group reparented under destination, re-issued token reads /clients with 200 (realm-admin)",
       "fixed": "26.8.3: same move returns 403, group stays under ordinary-parent, re-issued token reads /clients with 403. 26.6.10 carries the same GroupUtils.checkAdminGroupRoles guard on the move path (source-verified at tag aafe9ec0); 26.4.19 does not - tag 15e873c6 has no checkAdminGroupRoles anywhere and GroupResource.addChild is unguarded, so 26.4.19 is not fixed",
+      "visibility": "public"
+    },
+    {
+      "poc_id": "vulnz-5798",
+      "signal_id": 5798,
+      "signal_uid": "cve:CVE-2026-152634",
+      "revision": 1,
+      "status": "verified",
+      "path": "poc/vulnz-5798",
+      "path_commit": "71b3df7dc88aa4801d9462d6bb238c80cb29e293",
+      "verified_commit": "71b3df7dc88aa4801d9462d6bb238c80cb29e293",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/71b3df7dc88aa4801d9462d6bb238c80cb29e293/poc/vulnz-5798",
+      "attestation": null,
+      "verifier": "verify.sh",
+      "verified_at": "2026-12-16T12:00:52Z",
+      "vulnerable": "ORBIT 2.23.0 vendored middleware: peer 203.0.113.7 with Host: localhost gets 200 + mcp-session-id on initialize, tools/list returns [chat, health], tools/call health returns {\"status\":\"ok\"}, and with api_keys.enabled=false tools/call chat returns \"echo: hi\"; Host: orbit.attacker.example is the only rejected variant (400)",
+      "fixed": "ORBIT 2.23.1: every remote-client variant (spoofed Host, real Host, X-Forwarded-For: 127.0.0.1, api_keys disabled) returns 403 Forbidden before the MCP handler; loopback clients and security.mcp.allowed_client_networks still get 200, and /v1/chat still enforces its API key (401 without, 200 with)",
       "visibility": "public"
     },
     {
