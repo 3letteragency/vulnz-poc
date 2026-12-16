@@ -1,0 +1,74 @@
+{
+  "schema": "vulnz.poc_job.v1",
+  "poc_id": "vulnz-6938",
+  "signal_id": 6938,
+  "signal_uid": "cve:CVE-2026-152952",
+  "tier": "ADHOC",
+  "state": "review_pending",
+  "step": "publish",
+  "attempt": 1,
+  "agent": "poc-agent-1",
+  "lease_until": "2026-12-16T16:48:42Z",
+  "updated_at": "2026-12-16T12:53:18Z",
+  "checkpoints": [
+    {
+      "step": "source",
+      "at": "2026-12-16T12:40:00Z",
+      "result": "ok",
+      "notes": "pinned v0.24.0 cf313e3c and v0.24.1 73879ec2; fix d8afd59; wheels sha256 b2d2bdd3 / a9adacc8"
+    },
+    {
+      "step": "build",
+      "at": "2026-12-16T12:41:30Z",
+      "result": "ok",
+      "notes": "python:3.12-slim + requirements.lock; 0.24.0 and 0.24.1 installed side by side"
+    },
+    {
+      "step": "vulnerable",
+      "at": "2026-12-16T12:42:49Z",
+      "result": "ok",
+      "notes": "0.24.0: GET /rest/api/user/current with auth; cross-origin /steal fetched with auth and payload returned"
+    },
+    {
+      "step": "fixed",
+      "at": "2026-12-16T12:42:49Z",
+      "result": "ok",
+      "notes": "0.24.1: 'Invalid attachment ID', no request; cross-origin link refused, no request"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T12:43:40Z",
+      "result": "ok",
+      "notes": "README, analysis, Dockerfile, harness, driver, verify.sh, fix patch, expected/"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T12:47:49Z",
+      "result": "ok",
+      "notes": "verify.sh --json PASS; evidence_digest 3b28ca3c824f8f8b3bae9f415963c585b739a9e58b88210cd0a0b7605d0119fb"
+    },
+    {
+      "step": "package",
+      "at": "2026-12-16T12:48:42Z",
+      "result": "ok",
+      "notes": "developer turn complete"
+    },
+    {
+      "step": "verify",
+      "at": "2026-12-16T12:49:08Z",
+      "result": "ok",
+      "notes": "clean-copy host verify.sh exited 0; result sha256=ce060a5f9bf2 evidence_digest=3b28ca3c824f8f8b3bae9f415963c585b739a9e58b88210cd0a0b7605d0119fb (shipped result.json preserved)"
+    },
+    {
+      "step": "publish",
+      "at": "2026-12-16T12:53:18Z",
+      "result": "ok",
+      "notes": "review approved; ready for publisher"
+    }
+  ],
+  "artifacts": {
+    "package": "poc/vulnz-6938",
+    "result": "result.json",
+    "verify": "verify.sh"
+  }
+}

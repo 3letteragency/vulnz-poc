@@ -1,0 +1,1 @@
+CVE-2026-152952 (mcp-atlassian 0.24.0): unvalidated Confluence attachment_id is pasted into an authenticated REST URL, and cross-origin download links receive the server credentials. Fixed in 0.24.1. Docker PoC.

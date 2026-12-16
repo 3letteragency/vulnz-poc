@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-6938",
+  "name": "mcp-atlassian Confluence attachment_id path injection and cross-origin credential forwarding",
+  "signal_id": 6938,
+  "signal_uid": "cve:CVE-2026-152952",
+  "signal_url": "https://vulnz.watch/v/6938",
+  "signal_kind": "CVE",
+  "signal_primary_cve": "CVE-2026-152952",
+  "origin_signal_id": 6938,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "high_crit_backfill",
+    "reason": "operator UI manual override; CRITICAL CVE with a published fixed release"
+  },
+  "revision": 1,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": "CVE-2026-152952",
+  "cves": [
+    "CVE-2026-152952"
+  ],
+  "product": {
+    "vendor": "sooperset",
+    "name": "mcp-atlassian (Confluence MCP server)",
+    "vulnerable": [
+      "0.24.0"
+    ],
+    "fixed": [
+      "0.24.1"
+    ]
+  },
+  "bug_class": "server-side-request-forgery",
+  "impact": {
+    "type": "authenticated path injection and cross-origin forwarding of Confluence credentials through confluence_download_attachment",
+    "auth": "MCP tool caller",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "0.24.0: attachment_id=att123/../../user/current -> authenticated GET /rest/api/user/current; a cross-origin _links.download link is fetched with Basic auth and the payload is returned",
+    "fixed": "0.24.1: attachment_id rejected with 'Invalid attachment ID' and no request; cross-origin link refused with no request and no payload",
+    "sanitizer": null,
+    "checked_at": "2026-12-16T12:47:49Z",
+    "verifier": "verify.sh",
+    "attestation": null,
+    "evidence_digest": "3b28ca3c824f8f8b3bae9f415963c585b739a9e58b88210cd0a0b7605d0119fb"
+  },
+  "artifact": {
+    "path": "poc/vulnz-6938",
+    "build": "docker build -t vulnz-6938-poc:local .",
+    "run": "./verify.sh --json",
+    "source_commit": "73879ec28e8aebdb9b2d012c2b6eeaa7da63f63e",
+    "image": "vulnz-6938-poc:local",
+    "image_digest": null,
+    "result": "result.json"
+  },
+  "provenance": {
+    "source": "https://github.com/sooperset/mcp-atlassian",
+    "fix_commit": "d8afd59fc3a51bd8ad0c925f6e7bf1cf1c3dbac7",
+    "retrieved_at": "2026-12-16T12:40:00Z"
+  },
+  "safety": {
+    "network": "none",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "Container runs with --network=none; harness starts two 127.0.0.1 listeners. Synthetic Basic credential and payload only; both PyPI wheels are hash-pinned."
+  },
+  "public_alternatives": [],
+  "brand": "vulnz.watch",
+  "x_post": "CVE-2026-152952 (mcp-atlassian 0.24.0): unvalidated Confluence attachment_id is pasted into an authenticated REST URL, and cross-origin download links receive the server credentials. Fixed in 0.24.1. Docker PoC."
+}

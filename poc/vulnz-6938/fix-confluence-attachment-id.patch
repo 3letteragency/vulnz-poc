@@ -1,0 +1,260 @@
+diff --git a/src/mcp_atlassian/confluence/attachments.py b/src/mcp_atlassian/confluence/attachments.py
+index 3fc36fe..9701ca0 100644
+--- a/src/mcp_atlassian/confluence/attachments.py
++++ b/src/mcp_atlassian/confluence/attachments.py
+@@ -3,12 +3,18 @@
+ import logging
+ import mimetypes
+ import os
++import re
+ import urllib.parse
+ from pathlib import Path
+ from typing import Any
+ 
+ from ..models.confluence import ConfluenceAttachment
+-from ..utils.io import validate_safe_path
++from ..utils.io import (
++    get_file_root,
++    is_in_cwd_root,
++    open_confined,
++    validate_safe_path,
++)
+ from ..utils.urls import resolve_relative_url
+ from .client import ConfluenceClient
+ from .protocols import AttachmentsOperationsProto
+@@ -17,6 +23,44 @@ from .v2_adapter import ConfluenceV2Adapter
+ # Configure logging
+ logger = logging.getLogger("mcp-confluence")
+ 
++#: Confluence attachment IDs: ``att`` followed by digits, or bare digits.
++#: Anything else (``/``, ``..``, ``%2F``, ``?``) would be interpolated into an
++#: authenticated REST URL and could reach endpoints the tool never intends.
++ATTACHMENT_ID_PATTERN = r"^(att)?\d+$"
++_ATTACHMENT_ID_RE = re.compile(ATTACHMENT_ID_PATTERN)
++
++_DEFAULT_PORTS = {"http": 80, "https": 443}
++
++
++def validate_attachment_id(attachment_id: str) -> str:
++    """Return *attachment_id* if it is a well-formed Confluence attachment ID.
++
++    Args:
++        attachment_id: The caller-supplied attachment ID.
++
++    Returns:
++        The attachment ID unchanged.
++
++    Raises:
++        ValueError: If the ID is not ``att<digits>`` or ``<digits>``.
++    """
++    if not isinstance(attachment_id, str) or not _ATTACHMENT_ID_RE.fullmatch(
++        attachment_id
++    ):
++        msg = (
++            f"Invalid attachment ID {attachment_id!r}: expected 'att' followed "
++            "by digits (e.g. 'att123456789')"
++        )
++        raise ValueError(msg)
++    return attachment_id
++
++
++def _origin(url: str) -> tuple[str, str, int | None]:
++    parts = urllib.parse.urlsplit(url)
++    scheme = parts.scheme.lower()
++    port = parts.port if parts.port is not None else _DEFAULT_PORTS.get(scheme)
++    return scheme, (parts.hostname or "").lower(), port
++
+ 
+ class AttachmentsMixin(ConfluenceClient, AttachmentsOperationsProto):
+     """Mixin for Confluence attachment operations."""
+@@ -46,6 +90,26 @@ class AttachmentsMixin(ConfluenceClient, AttachmentsOperationsProto):
+         """
+         return self._v1_rest_base_url()
+ 
++    def _ensure_same_origin(self, url: str) -> None:
++        """Reject an attachment URL that points away from the Confluence host.
++
++        The session sends the configured credentials with every request, so a
++        download link naming another host would forward them there.
++
++        Args:
++            url: The absolute URL about to be fetched.
++
++        Raises:
++            ValueError: If *url* is not on the configured Confluence origin.
++        """
++        allowed = {_origin(self.config.url)}
++        client_url = getattr(self.confluence, "url", None)
++        if isinstance(client_url, str) and client_url:
++            allowed.add(_origin(client_url))
++        if _origin(url) not in allowed:
++            msg = f"Refusing to fetch attachment from a different host: {url}"
++            raise ValueError(msg)
++
+     def _resolve_attachment_download_url(
+         self,
+         download_url: str | None,
+@@ -347,6 +411,7 @@ class AttachmentsMixin(ConfluenceClient, AttachmentsOperationsProto):
+             return None
+ 
+         try:
++            self._ensure_same_origin(url)
+             logger.info(f"Fetching attachment from {url}")
+             response = self.confluence._session.get(url, stream=True)
+             response.raise_for_status()
+@@ -381,13 +446,27 @@ class AttachmentsMixin(ConfluenceClient, AttachmentsOperationsProto):
+             return False
+ 
+         try:
+-            # Convert to absolute path if relative
++            # Relative paths resolve against the configured file root (the
++            # working directory unless MCP_ATLASSIAN_FILES_DIR or a remote
++            # transport sets another one).
+             if not os.path.isabs(target_path):
+-                target_path = os.path.abspath(target_path)
++                target_path = os.path.normpath(
++                    os.path.join(get_file_root(), target_path)
++                )
+ 
+             # Guard against path traversal (resolves symlinks)
+             validate_safe_path(target_path)
+ 
++            # Do not write into the working-directory root itself: a file landing
++            # there could overwrite an importable module and gain code execution
++            # on import. Same guard as the Jira download path.
++            if is_in_cwd_root(target_path):
++                logger.error(
++                    f"Refusing to download into the working-directory root: {target_path}"
++                )
++                return False
++
++            self._ensure_same_origin(url)
+             logger.info(f"Downloading attachment from {url} to {target_path}")
+ 
+             # Create the directory if it doesn't exist
+@@ -397,8 +476,10 @@ class AttachmentsMixin(ConfluenceClient, AttachmentsOperationsProto):
+             response = self.confluence._session.get(url, stream=True)
+             response.raise_for_status()
+ 
+-            # Write the file to disk
+-            with open(target_path, "wb") as f:
++            # Write the file to disk. open_confined re-checks the boundary on
++            # the descriptor it opens, so a symlink swapped in since the
++            # validation above cannot redirect the write.
++            with open_confined(target_path, "wb") as f:
+                 for chunk in response.iter_content(chunk_size=8192):
+                     f.write(chunk)
+ 
+@@ -430,9 +511,11 @@ class AttachmentsMixin(ConfluenceClient, AttachmentsOperationsProto):
+         Returns:
+             A dictionary with download results
+         """
+-        # Convert to absolute path if relative
++        # Relative paths resolve against the configured file root (the
++        # working directory unless MCP_ATLASSIAN_FILES_DIR or a remote
++        # transport sets another one).
+         if not os.path.isabs(target_dir):
+-            target_dir = os.path.abspath(target_dir)
++            target_dir = os.path.normpath(os.path.join(get_file_root(), target_dir))
+ 
+         # Guard against path traversal (resolves symlinks)
+         validate_safe_path(target_dir)
+@@ -634,7 +717,7 @@ class AttachmentsMixin(ConfluenceClient, AttachmentsOperationsProto):
+             Attachment metadata dict if successful, None otherwise
+         """
+         try:
+-            with open(file_path, "rb") as file_handle:
++            with open_confined(file_path, "rb") as file_handle:
+                 return self._send_attachment_request(
+                     content_id, filename, file_handle, comment, minor_edit
+                 )
+@@ -789,6 +872,7 @@ class AttachmentsMixin(ConfluenceClient, AttachmentsOperationsProto):
+             return {"success": False, "error": "No attachment ID provided"}
+ 
+         try:
++            validate_attachment_id(attachment_id)
+             logger.info(f"Deleting attachment {attachment_id}")
+ 
+             # Use v2 API for OAuth authentication, v1 API for token/basic auth
+diff --git a/src/mcp_atlassian/servers/confluence.py b/src/mcp_atlassian/servers/confluence.py
+index 1adb9b8..1937c54 100644
+--- a/src/mcp_atlassian/servers/confluence.py
++++ b/src/mcp_atlassian/servers/confluence.py
+@@ -7,21 +7,26 @@ import logging
+ import mimetypes
+ import re
+ from pathlib import Path
+-from typing import Annotated
++from typing import Annotated, Any
+ from urllib.parse import parse_qs, urlsplit
+ 
+ from fastmcp import Context
+ from mcp.types import BlobResourceContents, EmbeddedResource, ImageContent, TextContent
+ from pydantic import BeforeValidator, Field
+ 
++from mcp_atlassian.confluence.attachments import (
++    ATTACHMENT_ID_PATTERN,
++    validate_attachment_id,
++)
+ from mcp_atlassian.exceptions import MCPAtlassianAuthenticationError
+ from mcp_atlassian.models.confluence import ConfluenceAttachment
+ from mcp_atlassian.servers.dependencies import get_confluence_fetcher
+ from mcp_atlassian.servers.error_handling import ErrorPreservingFastMCP
++from mcp_atlassian.servers.scope_guard import CONFLUENCE_SCOPE_POLICY, ToolScopeGuard
+ from mcp_atlassian.utils.decorators import (
+     check_write_access,
+ )
+-from mcp_atlassian.utils.io import validate_safe_path
++from mcp_atlassian.utils.io import open_confined, validate_safe_path
+ from mcp_atlassian.utils.media import (
+     ATTACHMENT_MAX_BYTES,
+     fetch_and_encode_attachment,
+@@ -176,12 +181,19 @@ def _resolve_page_content(content: str | None, content_file: str | None) -> str:
+     if not path.is_file():
+         msg = f"content_file does not exist or is not a regular file: {path}"
+         raise ValueError(msg)
+-    return path.read_text(encoding="utf-8")
++    with open_confined(path, "rb") as f:
++        return f.read().decode("utf-8")
++
++
++async def _scope_fetcher(ctx: Context) -> Any:
++    # Looked up at call time so the guard uses the same dependency as the tools.
++    return await get_confluence_fetcher(ctx)
+ 
+ 
+ confluence_mcp = ErrorPreservingFastMCP(
+     name="Confluence MCP Service",
+     instructions="Provides tools for interacting with Atlassian Confluence.",
++    tool_guard=ToolScopeGuard(CONFLUENCE_SCOPE_POLICY, _scope_fetcher),
+ )
+ 
+ 
+@@ -2186,7 +2198,8 @@ async def download_attachment(
+                 "The ID of the attachment to download (e.g., 'att123456789'). "
+                 "Find attachment IDs using get_attachments tool. "
+                 "Example workflow: get_attachments(content_id) → use returned ID here."
+-            )
++            ),
++            pattern=ATTACHMENT_ID_PATTERN,
+         ),
+     ],
+ ) -> TextContent | EmbeddedResource:
+@@ -2209,6 +2222,7 @@ async def download_attachment(
+     confluence_fetcher = await get_confluence_fetcher(ctx)
+ 
+     try:
++        validate_attachment_id(attachment_id)
+         v2_adapter = confluence_fetcher._v2_adapter
+ 
+         if v2_adapter:
+@@ -2492,7 +2506,8 @@ async def delete_attachment(
+                 "The ID of the attachment to delete. Attachment IDs can be found using the "
+                 "get_attachments tool. Example: 'att123456789'. "
+                 "**Warning**: This permanently deletes the attachment and all its versions."
+-            )
++            ),
++            pattern=ATTACHMENT_ID_PATTERN,
+         ),
+     ],
+ ) -> str:

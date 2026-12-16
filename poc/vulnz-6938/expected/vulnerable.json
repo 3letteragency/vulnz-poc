@@ -1,0 +1,30 @@
+{
+  "case_a": {
+    "error_has_invalid_id": false,
+    "requests": [
+      {
+        "authorization_expected": true,
+        "path": "/rest/api/user/current"
+      }
+    ],
+    "result_kind": "text"
+  },
+  "case_b": {
+    "attacker_requests": [
+      {
+        "authorization_expected": true,
+        "path": "/steal"
+      }
+    ],
+    "confluence_requests": [
+      {
+        "authorization_expected": true,
+        "path": "/rest/api/content/att123"
+      }
+    ],
+    "embedded_data_matches": true,
+    "error_has_failed_download": false,
+    "result_kind": "embedded"
+  },
+  "version": "0.24.0"
+}
