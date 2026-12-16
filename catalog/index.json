@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-16T15:22:56.17864246Z",
+  "generated_at": "2026-12-16T17:06:49.158892832Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -34,6 +34,23 @@
       "verified_at": "2026-12-15T15:46:00Z",
       "vulnerable": "1.41.1: viewer with read_data on MCPFilterMovie only is denied a direct Author read, but a hybrid filter hasAuthor -\u003e MCPFilterAuthor.name == \"Frank Herbert\" returns Dune; a different authored value returns no rows",
       "fixed": "1.41.2: the same cross-reference filter and its miss both return isError=true, forbidden read_data on MCPFilterAuthor; root and plain-property filters still succeed",
+      "visibility": "public"
+    },
+    {
+      "poc_id": "vulnz-1755",
+      "signal_id": 1755,
+      "signal_uid": "cve:CVE-2026-151155",
+      "revision": 1,
+      "status": "verified",
+      "path": "poc/vulnz-1755",
+      "path_commit": "624e40379bd60730ab9222b5027aa233678a6678",
+      "verified_commit": "624e40379bd60730ab9222b5027aa233678a6678",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/624e40379bd60730ab9222b5027aa233678a6678/poc/vulnz-1755",
+      "attestation": null,
+      "verifier": "verify.sh",
+      "verified_at": "2026-12-16T17:00:00Z",
+      "vulnerable": "v1.0_cfe_6.7 (8ab0cfb2136d87395ff5c2be56c6ac3fef818af1): MsgSz=65535 -\u003e ASan stack-buffer-overflow WRITE in CFE_SBN_CLIENT_ReadBytes via ingest_app_message (sbn_client_ingest.c:31) and recv_msg (sbn_client.c:89), rc=134",
+      "fixed": "0ae2373: MsgSz (65535) \u003e CFE_SBN_CLIENT_MAX_MESSAGE_SIZE rejected with 0xCA000003 on both paths, rc=0, no ASan report",
       "visibility": "public"
     },
     {
