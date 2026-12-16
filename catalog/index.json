@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-16T12:53:27.881241772Z",
+  "generated_at": "2026-12-16T13:21:37.907587743Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -204,6 +204,23 @@
       "verified_at": "2026-12-16T12:47:49Z",
       "vulnerable": "0.24.0: attachment_id=att123/../../user/current -\u003e authenticated GET /rest/api/user/current; a cross-origin _links.download link is fetched with Basic auth and the payload is returned",
       "fixed": "0.24.1: attachment_id rejected with 'Invalid attachment ID' and no request; cross-origin link refused with no request and no payload",
+      "visibility": "public"
+    },
+    {
+      "poc_id": "vulnz-6955",
+      "signal_id": 6955,
+      "signal_uid": "cve:CVE-2026-152979",
+      "revision": 1,
+      "status": "verified",
+      "path": "poc/vulnz-6955",
+      "path_commit": "62d45624532bdb457720aee8d9b02892de7e6d01",
+      "verified_commit": "62d45624532bdb457720aee8d9b02892de7e6d01",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/62d45624532bdb457720aee8d9b02892de7e6d01/poc/vulnz-6955",
+      "attestation": null,
+      "verifier": "verify.sh",
+      "verified_at": "2026-12-16T13:11:03Z",
+      "vulnerable": "0.22.0: GET /sse=200 and POST /messages=202 without credentials; caller Basic is dropped; with ALLOW_GLOBAL_CRED_FALLBACK=true jira_search reaches /rest/api/2/search with the operator's Basic auth",
+      "fixed": "0.23.1: GET /sse and POST /messages return 401 without credentials; a caller Basic header is parsed and /rest/api/2/myself and /rest/api/2/search use the caller's Basic auth",
       "visibility": "public"
     },
     {
