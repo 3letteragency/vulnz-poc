@@ -1,0 +1,1 @@
+CVE-2026-151155 (NASA SBN-Client <=v1.0_cfe_6.7): MsgSz in the SBN header is never validated, so recv_msg()/ingest_app_message() read into a 32 KiB stack buffer. ASan PoC; fixed in commit 0ae2373. Crash only, no RCE claimed.

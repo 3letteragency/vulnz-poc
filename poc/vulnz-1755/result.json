@@ -1,0 +1,66 @@
+{
+  "poc_id": "vulnz-1755",
+  "cve": "CVE-2026-151155",
+  "verifier": "verify.sh",
+  "product": "NASA SBN-Client (nasa/SBN-Client)",
+  "vulnerable": {
+    "version": "v1.0_cfe_6.7",
+    "commit": "8ab0cfb"
+  },
+  "fixed": {
+    "commit": "0ae2373375d46b7348e1c861d255616f6eadaa75"
+  },
+  "observations": {
+    "vulnerable_ingest": {
+      "rc": 134,
+      "asan": true,
+      "frames": [
+        "CFE_SBN_CLIENT_ReadBytes",
+        "ingest_app_message",
+        "recv_msg"
+      ],
+      "write_size": 32769
+    },
+    "vulnerable_recv_msg": {
+      "rc": 134,
+      "asan": true,
+      "frames": [
+        "CFE_SBN_CLIENT_ReadBytes",
+        "recv_msg"
+      ],
+      "write_size": 32769
+    },
+    "fixed_ingest": {
+      "rc": 0,
+      "rejected": true,
+      "status": "0xCA000003"
+    },
+    "fixed_recv_msg": {
+      "rc": 0,
+      "rejected": true,
+      "status": "0xCA000003"
+    }
+  },
+  "checks": [
+    {
+      "name": "vulnerable ingest_app_message ASan stack-buffer-overflow",
+      "status": "pass"
+    },
+    {
+      "name": "vulnerable recv_msg ASan stack-buffer-overflow",
+      "status": "pass"
+    },
+    {
+      "name": "fixed ingest_app_message rejects MsgSz>32768",
+      "status": "pass"
+    },
+    {
+      "name": "fixed recv_msg rejects MsgSz>32768",
+      "status": "pass"
+    }
+  ],
+  "evidence_digest": "449ee60c5943c085a4ca5d0fadab6c0ede495748b8265c1c2d0a4f01ed0b0aef",
+  "pass": true,
+  "test_rc": 0,
+  "verified_at": "2026-12-16T17:02:56Z"
+}
