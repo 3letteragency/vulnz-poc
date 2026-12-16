@@ -1,0 +1,85 @@
+Reference remediation for CVE-2026-152871 (python3-saml metadata signature
+wrapping), applied to the pinned v1.16.0 tree.
+
+No upstream fix exists at the time of writing: PyPI publishes 1.16.0 as the
+latest release, the GitHub master branch still reaches the same code path, and
+there is no fix commit, advisory branch or changelog entry for this issue.  This
+patch is therefore the reference remediation used as the "fixed" build of this
+PoC, not an upstream release.
+
+File in the upstream repository: src/onelogin/saml2/utils.py
+Apply at the root of the vendored src tree:
+
+    patch -p1 -d ./src < fix-metadata-signature-wrapping.patch
+
+It makes validate_metadata_sign() reject a ds:Signature whose ds:Reference URI
+does not point at an element that contains that signature (and an ID that is
+not unique), which is exactly the property the wrapping attack violates.
+
+--- a/onelogin/saml2/utils.py
++++ b/onelogin/saml2/utils.py
+@@ -901,6 +901,12 @@
+ 
+         if len(signature_nodes) > 0:
+             for signature_node in signature_nodes:
++                # A signature copied from a genuinely signed descriptor must not
++                # be accepted when it is attached to a forged one, so every
++                # Reference has to point to an element that contains the
++                # signature (see _check_metadata_signature_binding).
++                OneLogin_Saml2_Utils._check_metadata_signature_binding(signature_node, elem)
++
+                 # Raises exception if invalid
+                 OneLogin_Saml2_Utils.validate_node_sign(signature_node, elem, cert, fingerprint, fingerprintalg, validatecert, debug, raise_exceptions=True)
+             return True
+@@ -908,6 +914,51 @@
+             raise Exception('Could not validate metadata signature: No signature nodes found.')
+ 
+     @staticmethod
++    def _check_metadata_signature_binding(signature_node, root):
++        """
++        Checks that a metadata signature covers the element it is attached to.
++
++        libxmlsec1 only verifies that the References of a signature match the
++        elements their URIs point to. It does not care whether those elements
++        contain the signature, so a signature taken from a genuinely signed
++        descriptor can be pasted into a forged root EntityDescriptor: the
++        digest and the signature are valid, the forged element is not signed.
++        Every Reference URI must therefore point to an ancestor of the
++        signature node, and that ID must be unique in the document.
++
++        :param signature_node: The signature node
++        :type: Node
++
++        :param root: The validated document
++        :type: Document
++        """
++        ancestor_ids = set()
++        ancestor = signature_node.getparent()
++        while ancestor is not None:
++            ancestor_id = ancestor.get('ID')
++            if ancestor_id:
++                ancestor_ids.add(ancestor_id)
++            ancestor = ancestor.getparent()
++
++        for reference_node in OneLogin_Saml2_XML.query(signature_node, './/ds:Reference'):
++            uri = reference_node.get('URI')
++            if not uri:
++                # An empty URI signs the whole document, which contains the
++                # signature and every element of the metadata.
++                continue
++            if not uri.startswith('#') or uri[1:] not in ancestor_ids:
++                raise OneLogin_Saml2_ValidationError(
++                    'Signature validation failed. Metadata rejected. Found a Reference whose URI does not point to an element that contains the signature',
++                    OneLogin_Saml2_ValidationError.INVALID_SIGNATURE
++                )
++            target_id = uri[1:]
++            if len([node for node in root.iter() if node.get('ID') == target_id]) != 1:
++                raise OneLogin_Saml2_ValidationError(
++                    'Signature validation failed. Metadata rejected. The signed element ID is not unique in the metadata',
++                    OneLogin_Saml2_ValidationError.INVALID_SIGNATURE
++                )
++
++    @staticmethod
+     @return_false_on_exception
+     def validate_node_sign(signature_node, elem, cert=None, fingerprint=None, fingerprintalg='sha1', validatecert=False, debug=False):
+         """

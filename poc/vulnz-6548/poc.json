@@ -1,0 +1,79 @@
+{
+  "schema_version": "1.1",
+  "poc_id": "vulnz-6548",
+  "name": "python3-saml metadata signature wrapping in OneLogin_Saml2_Utils.validate_metadata_sign",
+  "signal_id": 6548,
+  "signal_uid": "cve:CVE-2026-152871",
+  "signal_url": "https://vulnz.watch/v/6548",
+  "signal_kind": "CVE",
+  "signal_primary_cve": "CVE-2026-152871",
+  "origin_signal_id": 6548,
+  "related_signal_ids": [],
+  "trigger": {
+    "kind": "high_crit_backfill",
+    "reason": "LIVE_CVE_HEADLINE_UNAUTH: critical unauthenticated auth bypass (CVSS 9.1) with a published CVE record, no upstream fix and no public PoC"
+  },
+  "revision": 1,
+  "visibility": "public",
+  "official": true,
+  "status": "verified",
+  "cve": "CVE-2026-152871",
+  "cves": [
+    "CVE-2026-152871"
+  ],
+  "product": {
+    "vendor": "SAML-Toolkits",
+    "name": "python3-saml",
+    "vulnerable": [
+      "1.16.0"
+    ],
+    "fixed": [
+      "1.16.0 + fix-metadata-signature-wrapping.patch"
+    ]
+  },
+  "bug_class": "auth-bypass/xml-signature-wrapping",
+  "impact": {
+    "type": "metadata signature wrapping: a genuinely signed descriptor nested in a forged root passes validate_metadata_sign(), poisoning the SP IdP configuration so attacker-signed SAML Responses authenticate any user",
+    "auth": "unauthenticated; requires the ability to supply or replace IdP metadata that the SP validates with validate_metadata_sign() before importing it",
+    "rce": false,
+    "reliability": "high"
+  },
+  "verification": {
+    "vulnerable": "1.16.0: wrapped metadata -> validate_metadata_sign() True; IdPMetadataParser takes the forged root (attacker SSO URL + attacker certificate); a Response signed with the attacker key authenticates admin@victim.example with Role=admin in strict mode",
+    "fixed": "1.16.0 + reference patch: wrapped metadata -> validate_metadata_sign() False ('Reference ... does not point to an element that contains the signature'); forged root not imported; attacker Response rejected; genuine and aggregate metadata still validate",
+    "sanitizer": null,
+    "checked_at": "2026-12-16T14:20:36Z",
+    "verifier": "verify.sh",
+    "attestation": null,
+    "evidence_digest": "823499cafcab7ebc267ba4b870185c016f59878f2cac2d177584644e7a0109d8"
+  },
+  "artifact": {
+    "path": "poc/vulnz-6548",
+    "build": "docker build -t vulnz-6548-poc:local .",
+    "run": "./verify.sh --json",
+    "source_commit": "6988bdab7a203abfe8dc264992f7e350c67aef3d",
+    "image": "vulnz-6548-poc:local",
+    "image_digest": null,
+    "result": "result.json"
+  },
+  "provenance": {
+    "source": "https://github.com/SAML-Toolkits/python3-saml",
+    "fix_commit": null,
+    "retrieved_at": "2026-12-16T14:20:36Z"
+  },
+  "safety": {
+    "network": "none",
+    "privileged": false,
+    "host_mounts": false,
+    "notes": "verify.sh runs the image with --network=none, --cap-drop=ALL and no host mounts; the harness only parses/signs XML in process with static throwaway test keys in fixtures/. No upstream fix exists: the fixed tree is v1.16.0 plus the reference patch applied at image build."
+  },
+  "public_alternatives": [
+    {
+      "url": "https://www.vulncheck.com/advisories/python3-saml-through-1.16.0-signature-wrapping-via-validate-metadata-sign",
+      "verdict": "advisory-only",
+      "notes": "CNA advisory with the same primitive; no exploit code, no public PoC found (GitHub search, OSV, NVD) on 2026-12-16"
+    }
+  ],
+  "brand": "vulnz.watch",
+  "x_post": "CVE-2026-152871 (python3-saml 1.16.0): validate_metadata_sign accepts a signed descriptor nested in a forged root, so poisoned metadata lets an attacker-controlled IdP sign in as any user. Patched Docker PoC, no upstream fix."
+}

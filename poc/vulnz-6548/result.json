@@ -1,0 +1,141 @@
+{
+  "checked_at": "2026-12-16T14:20:44Z",
+  "checks": [
+    {
+      "detail": "vuln rc=0, fixed rc=0",
+      "name": "vulnerable and fixed harness runs complete",
+      "status": "pass"
+    },
+    {
+      "detail": "vuln helper=False, fixed helper=True",
+      "name": "vulnerable tree is unpatched v1.16.0 and fixed tree carries the reference fix",
+      "status": "pass"
+    },
+    {
+      "detail": "vuln=True fixed=True",
+      "name": "both trees still accept the genuinely signed IdP metadata (regression control)",
+      "status": "pass"
+    },
+    {
+      "detail": "vuln=True fixed=True",
+      "name": "both trees still accept legitimate EntitiesDescriptor-signed metadata (regression control)",
+      "status": "pass"
+    },
+    {
+      "detail": "vuln tampered=False unsigned=False, fixed tampered=False unsigned=False",
+      "name": "both trees reject tampered signed metadata and unsigned forgeries",
+      "status": "pass"
+    },
+    {
+      "detail": "accepted=True error=None",
+      "name": "vulnerable: wrapped metadata passes validate_metadata_sign",
+      "status": "pass"
+    },
+    {
+      "detail": "{\"metadata_decision\": \"accepted-unverified-root\", \"idp_entity_id\": \"https://idp.trusted.example/metadata\", \"idp_sso_url\": \"https://idp.attacker.example/sso\", \"idp_cert_is_attacker\": true}",
+      "name": "vulnerable: the SP imports the forged root descriptor (attacker SSO URL and certificate)",
+      "status": "pass"
+    },
+    {
+      "detail": "authenticated=True nameid=admin@victim.example attributes={\"Role\": [\"admin\"]}",
+      "name": "vulnerable: attacker-signed Response logs in as an arbitrary user",
+      "status": "pass"
+    },
+    {
+      "detail": "accepted=False error=Signature validation failed. Metadata rejected. Found a Reference whose URI does not point to an element that contains the signature",
+      "name": "fixed: wrapped metadata is rejected by the reference-binding check",
+      "status": "pass"
+    },
+    {
+      "detail": "{\"metadata_decision\": \"rejected\", \"idp_sso_url\": \"https://idp.trusted.example/sso\", \"idp_cert_is_attacker\": false}",
+      "name": "fixed: the SP keeps the already configured IdP instead of the forged root",
+      "status": "pass"
+    },
+    {
+      "detail": "authenticated=False error=Signature validation failed. SAML Response rejected",
+      "name": "fixed: the attacker-signed Response is rejected",
+      "status": "pass"
+    },
+    {
+      "detail": "vuln=False fixed=False",
+      "name": "both: without metadata poisoning the forged Response never validates",
+      "status": "pass"
+    },
+    {
+      "detail": "823499cafcab7ebc267ba4b870185c016f59878f2cac2d177584644e7a0109d8 vs pinned 823499cafcab7ebc267ba4b870185c016f59878f2cac2d177584644e7a0109d8",
+      "name": "normalized observations match the pinned evidence digest",
+      "status": "pass"
+    },
+    {
+      "detail": "checked_at=2026-12-16T14:20:44Z",
+      "name": "result is fresh (not a reused earlier run)",
+      "status": "pass"
+    }
+  ],
+  "container_run_rc": 0,
+  "cve": "CVE-2026-152871",
+  "evidence_digest": "823499cafcab7ebc267ba4b870185c016f59878f2cac2d177584644e7a0109d8",
+  "fixed": {
+    "auth": "the attacker-signed Response fails signature validation",
+    "consumer": "the forged root is not imported, the already configured IdP is kept",
+    "metadata": "ds:Reference must point at an element that contains the signature; wrapped metadata is rejected"
+  },
+  "normalized_observations": {
+    "fixed": {
+      "aggregate_metadata_accepted": true,
+      "control_authenticated": false,
+      "control_error_reason": "Signature validation failed. SAML Response rejected",
+      "fixed_helper_present": true,
+      "genuine_metadata_accepted": true,
+      "idp_cert_is_attacker": false,
+      "idp_entity_id": "https://idp.trusted.example/metadata",
+      "idp_sso_url": "https://idp.trusted.example/sso",
+      "login_attributes": {},
+      "login_authenticated": false,
+      "login_error_reason": "Signature validation failed. SAML Response rejected",
+      "login_nameid": null,
+      "metadata_decision": "rejected",
+      "tampered_metadata_accepted": false,
+      "unsigned_forgery_accepted": false,
+      "wrapped_metadata_accepted": false,
+      "wrapped_metadata_error": "Signature validation failed. Metadata rejected. Found a Reference whose URI does not point to an element that contains the signature"
+    },
+    "vuln": {
+      "aggregate_metadata_accepted": true,
+      "control_authenticated": false,
+      "control_error_reason": "Signature validation failed. SAML Response rejected",
+      "fixed_helper_present": false,
+      "genuine_metadata_accepted": true,
+      "idp_cert_is_attacker": true,
+      "idp_entity_id": "https://idp.trusted.example/metadata",
+      "idp_sso_url": "https://idp.attacker.example/sso",
+      "login_attributes": {
+        "Role": [
+          "admin"
+        ]
+      },
+      "login_authenticated": true,
+      "login_error_reason": null,
+      "login_nameid": "admin@victim.example",
+      "metadata_decision": "accepted-unverified-root",
+      "tampered_metadata_accepted": false,
+      "unsigned_forgery_accepted": false,
+      "wrapped_metadata_accepted": true,
+      "wrapped_metadata_error": null
+    }
+  },
+  "pass": true,
+  "poc_id": "vulnz-6548",
+  "product": {
+    "fixed": "1.16.0 + fix-metadata-signature-wrapping.patch",
+    "name": "python3-saml",
+    "vulnerable": "1.16.0"
+  },
+  "signal_id": 6548,
+  "verifier": "verify.sh",
+  "vulnerable": {
+    "auth": "a Response signed with the attacker key authenticates admin@victim.example with Role=admin",
+    "consumer": "IdPMetadataParser.parse() takes the forged root: attacker SSO URL and attacker signing certificate",
+    "metadata": "a genuinely signed EntityDescriptor is nested inside a forged root; validate_metadata_sign() returns True"
+  }
+}

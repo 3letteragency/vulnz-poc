@@ -1,0 +1,33 @@
+{
+  "fixed_helper_present": true,
+  "observations": {
+    "aggregate_metadata_accepted": true,
+    "aggregate_metadata_error": null,
+    "attacker_cert_sha256": "71fae964632d1fbde23513d1286c653378d37acc8921c368d5c3116bca0baf6d",
+    "control_authenticated": false,
+    "control_error_reason": "Signature validation failed. SAML Response rejected",
+    "genuine_metadata_accepted": true,
+    "genuine_metadata_error": null,
+    "idp_cert_sha256": "9c8ea552c8d29d77c553f8b6d840319fa7bc9a115ae553d272c9b4b7841216f6",
+    "idp_entity_id": "https://idp.trusted.example/metadata",
+    "idp_sso_url": "https://idp.trusted.example/sso",
+    "login_attributes": {},
+    "login_authenticated": false,
+    "login_error_reason": "Signature validation failed. SAML Response rejected",
+    "login_errors": [
+      "invalid_response"
+    ],
+    "login_nameid": null,
+    "metadata_decision": "rejected",
+    "tampered_metadata_accepted": false,
+    "tampered_metadata_error": "Signature validation failed. SAML Response rejected. Signature is invalid.",
+    "trusted_cert_sha256": "9c8ea552c8d29d77c553f8b6d840319fa7bc9a115ae553d272c9b4b7841216f6",
+    "unsigned_forgery_accepted": false,
+    "unsigned_forgery_error": "Could not validate metadata signature: No signature nodes found.",
+    "wrapped_metadata_accepted": false,
+    "wrapped_metadata_error": "Signature validation failed. Metadata rejected. Found a Reference whose URI does not point to an element that contains the signature"
+  },
+  "ok": true,
+  "source": "/opt/fixed/src/onelogin/saml2/__init__.py",
+  "variant": "fixed"
+}

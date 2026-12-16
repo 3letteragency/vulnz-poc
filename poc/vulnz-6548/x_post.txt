@@ -1,0 +1,1 @@
+CVE-2026-152871 (python3-saml 1.16.0): validate_metadata_sign accepts a signed descriptor nested in a forged root, so poisoned metadata lets an attacker-controlled IdP sign in as any user. Patched Docker PoC, no upstream fix.
