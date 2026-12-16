@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-16T14:27:46.283302192Z",
+  "generated_at": "2026-12-16T15:22:56.17864246Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -255,6 +255,23 @@
       "verified_at": "2026-12-15T15:15:17Z",
       "vulnerable": "13.0.14: anonymous POST /api/user/signup/step2 for victim@example.test returns code=redirect-to-select-org, the new account is Editor of the invited org, and the pending invitation disappears; a revoked invitation code is accepted as an e-mail verification code when users.verify_email_enabled=true",
       "fixed": "13.0.15: the same requests return code=redirect-to-landing-page / 404, the account has no role in the invited org, and the invitation stays pending",
+      "visibility": "public"
+    },
+    {
+      "poc_id": "vulnz-7981",
+      "signal_id": 7981,
+      "signal_uid": "cve:CVE-2026-145679",
+      "revision": 1,
+      "status": "verified",
+      "path": "poc/vulnz-7981",
+      "path_commit": "1e1b047e0cc241ae4a75708612bd7102a64745d5",
+      "verified_commit": "1e1b047e0cc241ae4a75708612bd7102a64745d5",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/1e1b047e0cc241ae4a75708612bd7102a64745d5/poc/vulnz-7981",
+      "attestation": null,
+      "verifier": "verify.sh",
+      "verified_at": "2026-12-16T15:26:00Z",
+      "vulnerable": "1.26.1 (f03e9bf): startup user=postgres database=postgres replication=yes with no password is answered with AuthenticationOk, the pooler opens a backend replication connection and IDENTIFY_SYSTEM returns a systemid row (system identifier + timeline 1); postgres is a backend superuser with no auth_file entry",
+      "fixed": "1.26.2 (b346c7d): the same startup is refused with FATAL: \"trust\" authentication failed after the pooler logs \"no such user: postgres\"; 1.26.1 with only the upstream fix patch applied (adefecd) behaves identically",
       "visibility": "public"
     },
     {
