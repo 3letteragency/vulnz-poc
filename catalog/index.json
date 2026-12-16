@@ -1,6 +1,6 @@
 {
   "schema": "vulnz.poc_catalog.v1",
-  "generated_at": "2026-12-16T18:19:05.713726946Z",
+  "generated_at": "2026-12-16T18:42:05.702100414Z",
   "entries": [
     {
       "poc_id": "vulnz-1",
@@ -323,6 +323,23 @@
       "verified_at": "2026-12-16T15:26:00Z",
       "vulnerable": "1.26.1 (f03e9bf): startup user=postgres database=postgres replication=yes with no password is answered with AuthenticationOk, the pooler opens a backend replication connection and IDENTIFY_SYSTEM returns a systemid row (system identifier + timeline 1); postgres is a backend superuser with no auth_file entry",
       "fixed": "1.26.2 (b346c7d): the same startup is refused with FATAL: \"trust\" authentication failed after the pooler logs \"no such user: postgres\"; 1.26.1 with only the upstream fix patch applied (adefecd) behaves identically",
+      "visibility": "public"
+    },
+    {
+      "poc_id": "vulnz-8370",
+      "signal_id": 8370,
+      "signal_uid": "cve:CVE-2026-149818",
+      "revision": 2,
+      "status": "verified",
+      "path": "poc/vulnz-8370",
+      "path_commit": "3c42e1673bd97a08dd1f092fbc1a871e58c0e2f4",
+      "verified_commit": "3c42e1673bd97a08dd1f092fbc1a871e58c0e2f4",
+      "artifact_url": "https://github.com/3letteragency/vulnz-poc/tree/3c42e1673bd97a08dd1f092fbc1a871e58c0e2f4/poc/vulnz-8370",
+      "attestation": null,
+      "verifier": "verify.sh",
+      "verified_at": "2026-12-16T18:30:00Z",
+      "vulnerable": "grpcio 1.86.0 (manylinux cp312 wheel, sha256 89c611fe...): a raw HTTP/2 request with :path b'/test.EchoService/Echo\\xff\\xfe' is answered with grpc-status 1 (CANCELLED) + RST_STREAM + GOAWAY, the server logs \"UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 22: invalid start byte\" from _server_main_loop, and every later registered and generic RPC fails with UNAVAILABLE (connection refused). The same request through the grpc.aio client is also CANCELLED and kills the server. In-process, a cancelled request-call drops its RPCState (armed count 3 -\u003e 2) while Core still points into it.",
+      "fixed": "grpcio 1.86.1 (sha256 9c0c2433...): the same raw request is answered with grpc-status 12 (UNIMPLEMENTED), no decode error is logged, registered and generic RPCs keep succeeding afterwards, and the cancelled request-call RPCState stays alive (count 3 -\u003e 3) until Core completes it. Upstream fix 2bed7b3 applied to the 1.86.0 sdist reproduces the 1.86.1 aio sources byte for byte.",
       "visibility": "public"
     },
     {
